@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleCheck, Clock, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { formatGameTime } from "../../format.ts";
 import {
@@ -33,6 +33,16 @@ const STATUS_PILL_CLASSES: Record<PlayerRow["status"], string> = {
   maybe: "border-amber-300 bg-review-soft text-review-ink",
   out: "border-line bg-divider text-body",
   no_response: "border-amber-300 bg-card text-review-ink",
+};
+
+// The warning sign is for a real problem; a game still waiting on replies gets a clock.
+const BANNER_ICONS: Record<Tone, typeof Clock> = {
+  neutral: Clock,
+  ready: CircleCheck,
+  review: Clock,
+  short: TriangleAlert,
+  danger: TriangleAlert,
+  plain: Clock,
 };
 
 export const toneClassesFor = (tone: Tone) => TONE_CLASSES[tone];
@@ -109,7 +119,7 @@ const OpenGame = ({
 }) => {
   const { counts } = dashboard;
   const readiness = readinessCopyFor(dashboard.readiness);
-  const BannerIcon = readiness.tone === "ready" ? CircleCheck : TriangleAlert;
+  const BannerIcon = BANNER_ICONS[readiness.tone];
   const stats = [
     { value: counts.skatersIn, label: "Skaters in" },
     { value: counts.goaliesIn, label: "Goalies in" },

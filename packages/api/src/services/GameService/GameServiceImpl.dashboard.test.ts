@@ -152,7 +152,8 @@ describe("GameService.fetchDashboard: readiness", () => {
     expect(game.readiness).toEqual({
       state: "cant_play",
       skatersIn: 3,
-      hasGoalie: true,
+      isOutOfGoalies: false,
+      isOutOfSkaters: true,
     });
   });
 
@@ -170,11 +171,12 @@ describe("GameService.fetchDashboard: readiness", () => {
     expect(game.readiness).toEqual({
       state: "cant_play",
       skatersIn: 7,
-      hasGoalie: false,
+      isOutOfGoalies: true,
+      isOutOfSkaters: false,
     });
   });
 
-  test("only 'in' counts toward readiness: maybe and out don't", async () => {
+  test("only 'in' counts toward readiness, but a maybe can still come in, so it's waiting", async () => {
     const arranged = await teamWith(["G", "F", "F", "F", "F", "D", "D"]);
     const [goalie, f1, f2, f3, f4, d1, d2] = arranged.players;
     const gameId = arranged.games[0].id;
@@ -188,7 +190,7 @@ describe("GameService.fetchDashboard: readiness", () => {
     const game = await firstGameOf(arranged);
 
     expect(game.readiness).toEqual({
-      state: "cant_play",
+      state: "waiting",
       skatersIn: 4,
       hasGoalie: false,
     });
@@ -201,6 +203,72 @@ describe("GameService.fetchDashboard: readiness", () => {
     });
   });
 
+  test("one skater in while the goalie hasn't replied is waiting, not can't play", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
+    const [, skater] = arranged.players;
+    await setStatus(arranged, arranged.games[0].id, skater.id, "in");
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "waiting",
+      skatersIn: 1,
+      hasGoalie: false,
+    });
+  });
+
+  test("with the goalie in, one skater and enough still to answer is waiting", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F"]);
+    const [goalie, skater] = arranged.players;
+    const gameId = arranged.games[0].id;
+    await setStatus(arranged, gameId, goalie.id, "in");
+    await setStatus(arranged, gameId, skater.id, "in");
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "waiting",
+      skatersIn: 1,
+      hasGoalie: true,
+    });
+  });
+
+  test("can't play once every goalie is out, whoever else is left to answer", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
+    const [goalie, skater] = arranged.players;
+    const gameId = arranged.games[0].id;
+    await setStatus(arranged, gameId, goalie.id, "out");
+    await setStatus(arranged, gameId, skater.id, "in");
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "cant_play",
+      skatersIn: 1,
+      isOutOfGoalies: true,
+      isOutOfSkaters: false,
+    });
+  });
+
+  test("can't play once too few skaters are left to reach four, even if all of them say in", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F"]);
+    const [goalie, f1, f2, f3] = arranged.players;
+    const gameId = arranged.games[0].id;
+    await setStatus(arranged, gameId, goalie.id, "in");
+    await setStatus(arranged, gameId, f1.id, "in");
+    await setStatus(arranged, gameId, f2.id, "out");
+    await setStatus(arranged, gameId, f3.id, "out");
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "cant_play",
+      skatersIn: 1,
+      isOutOfGoalies: false,
+      isOutOfSkaters: true,
+    });
+  });
+
   test("a message waiting for review counts as a reply, so the game isn't 'no replies'", async () => {
     const arranged = await teamWith(["G", "F"]);
     await storeMessage(arranged, { body: "who is this?" });
@@ -210,7 +278,8 @@ describe("GameService.fetchDashboard: readiness", () => {
     expect(game.readiness).toEqual({
       state: "cant_play",
       skatersIn: 0,
-      hasGoalie: false,
+      isOutOfGoalies: false,
+      isOutOfSkaters: true,
     });
   });
 

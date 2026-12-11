@@ -25,13 +25,23 @@ export type PlayerStatus = AvailabilityStatus | "no_response";
 
 /**
  * Whether the team can play, by the rule in docs/sample-data.md: ready with a
- * goalie and 6+ skaters in, short with a goalie and 4–5, otherwise can't play.
+ * goalie and 6+ skaters in, short with a goalie and 4–5. Below that it's
+ * waiting while replies could still fix it, and can't play once they can't.
  */
 export type Readiness =
   | { state: "no_replies" }
   | { state: "ready"; skatersIn: number }
   | { state: "short"; skatersIn: number; skatersNeeded: number }
-  | { state: "cant_play"; skatersIn: number; hasGoalie: boolean };
+  /** `hasGoalie`: a goalie is in. */
+  | { state: "waiting"; skatersIn: number; hasGoalie: boolean }
+  | {
+      state: "cant_play";
+      skatersIn: number;
+      /** Every goalie has said out (or the roster has none). */
+      isOutOfGoalies: boolean;
+      /** Even if everyone still to answer says in, there'd be fewer than 4 skaters. */
+      isOutOfSkaters: boolean;
+    };
 
 /** What set a player's status: a text (quoted), the captain, or Claude over MCP. */
 export type Evidence =

@@ -19,8 +19,10 @@ The players are characters from *The Mighty Ducks* films, playing as adults in
 a Monday-night league.
 
 Roller hockey plays 4 skaters + a goalie. **Readiness:** a game is *ready* with
-1 goalie and at least 6 skaters (`in`), *short* with 4–5 skaters, and *can't
-play* without a goalie or with fewer than 4 skaters. The roster deliberately
+1 goalie and at least 6 skaters (`in`), *short* with 4–5 skaters. Below that
+it is *waiting* while players who haven't answered (or said maybe) could still
+make it playable, and *can't play* once they can't: every goalie is out, or
+fewer than 4 skaters even if everyone left came in. The roster deliberately
 has one goalie, so the readiness summary has something to say.
 
 | Name | Nicknames | Position | Phone |
@@ -103,6 +105,7 @@ what code does with it.
 Averman, Portman; in review: Goldberg's first message, Guy's question,
 Portman's sub offer, Banks, Charlie, the unknown number; everyone else no
 response. With 1 skater in
-plus a goalie, readiness says *can't play — 1 skater*. That gives the captain
+plus a goalie and eight skaters yet to answer, readiness says *waiting — 1
+skater + goalie*. That gives the captain
 something to act on, either by approving reviews or by setting availability
 manually.

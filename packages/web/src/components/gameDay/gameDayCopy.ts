@@ -41,6 +41,13 @@ export const readinessCopyFor = (readiness: Readiness): ReadinessCopy => {
         detail: `Need ${readiness.skatersNeeded} more for a full bench.`,
         tone: "short",
       };
+    case "waiting":
+      return {
+        chip: "Waiting",
+        title: `Waiting — ${countOf(readiness.skatersIn, "skater")}${readiness.hasGoalie ? " + goalie" : ", no goalie yet"}`,
+        detail: "Need a goalie and at least 4 skaters to play.",
+        tone: "review",
+      };
     case "cant_play":
       return {
         chip: "Can't play",
@@ -53,17 +60,18 @@ export const readinessCopyFor = (readiness: Readiness): ReadinessCopy => {
 
 const cantPlayReasonFor = ({
   skatersIn,
-  hasGoalie,
+  isOutOfGoalies,
+  isOutOfSkaters,
 }: {
   skatersIn: number;
-  hasGoalie: boolean;
+  isOutOfGoalies: boolean;
+  isOutOfSkaters: boolean;
 }): string => {
   const skaters = countOf(skatersIn, "skater");
-  if (hasGoalie) {
-    return skaters;
+  if (isOutOfGoalies && isOutOfSkaters) {
+    return `no goalie, ${skaters}`;
   }
-  // Enough skaters means the goalie is the whole problem, so say only that.
-  return skatersIn >= 4 ? "no goalie" : `no goalie, ${skaters}`;
+  return isOutOfGoalies ? "no goalie" : skaters;
 };
 
 export const STATUS_LABELS: Record<PlayerStatus, string> = {

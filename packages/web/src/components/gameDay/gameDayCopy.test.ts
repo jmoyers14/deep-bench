@@ -21,12 +21,35 @@ describe("readinessCopyFor", () => {
   });
 
   test("can't play names what's missing: the goalie, the skaters, or both", () => {
-    const titleFor = (skatersIn: number, hasGoalie: boolean) =>
-      readinessCopyFor({ state: "cant_play", skatersIn, hasGoalie }).title;
+    const titleFor = (
+      skatersIn: number,
+      isOutOfGoalies: boolean,
+      isOutOfSkaters: boolean,
+    ) =>
+      readinessCopyFor({
+        state: "cant_play",
+        skatersIn,
+        isOutOfGoalies,
+        isOutOfSkaters,
+      }).title;
 
-    expect(titleFor(7, false)).toBe("Can't play — no goalie");
-    expect(titleFor(1, true)).toBe("Can't play — 1 skater");
-    expect(titleFor(2, false)).toBe("Can't play — no goalie, 2 skaters");
+    expect(titleFor(7, true, false)).toBe("Can't play — no goalie");
+    expect(titleFor(1, false, true)).toBe("Can't play — 1 skater");
+    expect(titleFor(2, true, true)).toBe("Can't play — no goalie, 2 skaters");
+  });
+
+  test("waiting is amber, not an alarm, and says the goalie hasn't come in yet", () => {
+    expect(
+      readinessCopyFor({ state: "waiting", skatersIn: 1, hasGoalie: false }),
+    ).toMatchObject({
+      chip: "Waiting",
+      title: "Waiting — 1 skater, no goalie yet",
+      tone: "review",
+    });
+    expect(
+      readinessCopyFor({ state: "waiting", skatersIn: 2, hasGoalie: true })
+        .title,
+    ).toBe("Waiting — 2 skaters + goalie");
   });
 });
 

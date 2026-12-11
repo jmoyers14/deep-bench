@@ -275,7 +275,21 @@ export class GameServiceImpl implements GameService {
         skatersNeeded: READY_SKATERS - skatersIn,
       };
     }
-    return { state: "cant_play", skatersIn, hasGoalie };
+    // Players who haven't settled on in or out could still come in, so only
+    // call it can't play once they couldn't fix it: no alarm on the first reply.
+    const couldStillCome = (row: PlayerAvailability) =>
+      row.status === "no_response" || row.status === "maybe";
+    const isGoalie = (row: PlayerAvailability) => row.player.position === "G";
+    const isOutOfGoalies =
+      !hasGoalie && !rows.some((row) => isGoalie(row) && couldStillCome(row));
+    const skatersPossible =
+      skatersIn +
+      rows.filter((row) => !isGoalie(row) && couldStillCome(row)).length;
+    const isOutOfSkaters = skatersPossible < MIN_SKATERS;
+    if (isOutOfGoalies || isOutOfSkaters) {
+      return { state: "cant_play", skatersIn, isOutOfGoalies, isOutOfSkaters };
+    }
+    return { state: "waiting", skatersIn, hasGoalie };
   }
 
   private buildReviewItem(message: Message, players: Player[]): ReviewItem {

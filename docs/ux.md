@@ -154,13 +154,17 @@ poll. The tag under each bubble comes from the stored `Message.outcome`.
 ## Readiness and status
 
 Rule from `sample-data.md`: ready with a goalie and 6+ skaters in; short with
-a goalie and 4–5; can't play without a goalie or with fewer than 4 skaters.
+a goalie and 4–5. Below that the game is *waiting* while the players who
+haven't answered (or said maybe) could still fix it, and *can't play* only once
+they can't: every goalie is out, or fewer than 4 skaters even if all of them
+came in. The first reply of the week never sounds an alarm.
 
 | State | Chip | Banner title | Detail | Color |
 |---|---|---|---|---|
 | Nobody has replied | No replies yet | No replies yet | Need a goalie and 6 skaters to be ready. | gray |
 | Ready | Ready | Ready — 7 skaters + goalie | Enough for a full bench. | green |
 | Short | Short | Short — 5 skaters | Need 1 more for a full bench. | red soft |
+| Waiting | Waiting | Waiting — 1 skater, no goalie yet / Waiting — 2 skaters + goalie | Need a goalie and at least 4 skaters to play. | amber |
 | Can't play | Can't play | Can't play — no goalie / 1 skater / no goalie, 2 skaters | Need a goalie and at least 4 skaters to play. | red fill |
 
 | Player status | Pill |
