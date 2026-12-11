@@ -4,7 +4,7 @@ import { useState } from "react";
 import { DemoPhone } from "../components/gameDay/DemoPhone.tsx";
 import { GameCard } from "../components/gameDay/GameCard.tsx";
 import { HeaderBar } from "../components/Layout.tsx";
-import { countOf } from "../format.ts";
+import { countOf, formatGameDate } from "../format.ts";
 import { type Game, type Roster, type Team, trpc } from "../trpc.ts";
 import { Button } from "../ui/Button.tsx";
 import { EmptyState, ErrorLine } from "../ui/Card.tsx";
@@ -76,6 +76,10 @@ const GameDay = ({
   });
   const games = dashboard.data ?? [];
   const shownGameId = openGameId ?? games[0]?.game.id;
+  const gameOptions = games.map(({ game }) => ({
+    id: game.id,
+    label: `${formatGameDate(game.startsAt, team.timeZone)} vs ${game.opponent}`,
+  }));
 
   return (
     <main className="mx-auto flex w-full max-w-[1360px] flex-wrap items-start gap-8 px-8 pt-6 pb-12">
@@ -98,6 +102,7 @@ const GameDay = ({
           <GameCard
             key={game.game.id}
             dashboard={game}
+            gameOptions={gameOptions}
             timeZone={team.timeZone}
             isOpen={game.game.id === shownGameId}
             onToggle={() =>
