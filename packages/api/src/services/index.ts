@@ -38,14 +38,12 @@ import { AvailabilityServiceImpl } from "./AvailabilityService/AvailabilityServi
 import { AuthServiceImpl } from "./AuthService/AuthServiceImpl.ts";
 import { GameServiceImpl } from "./GameService/GameServiceImpl.ts";
 import { MessageServiceImpl } from "./MessageService/MessageServiceImpl.ts";
-import { PlayerServiceImpl } from "./PlayerService/PlayerServiceImpl.ts";
 import { TeamServiceImpl } from "./TeamService/TeamServiceImpl.ts";
 import {
   AUTH_SERVICE_TOKEN,
   AVAILABILITY_SERVICE_TOKEN,
   GAME_SERVICE_TOKEN,
   MESSAGE_SERVICE_TOKEN,
-  PLAYER_SERVICE_TOKEN,
   TEAM_SERVICE_TOKEN,
 } from "./tokens.ts";
 
@@ -83,7 +81,6 @@ container.registerSingleton(
 
 container.registerSingleton(AUTH_SERVICE_TOKEN, AuthServiceImpl);
 container.registerSingleton(TEAM_SERVICE_TOKEN, TeamServiceImpl);
-container.registerSingleton(PLAYER_SERVICE_TOKEN, PlayerServiceImpl);
 container.registerSingleton(GAME_SERVICE_TOKEN, GameServiceImpl);
 container.registerSingleton(
   AVAILABILITY_SERVICE_TOKEN,

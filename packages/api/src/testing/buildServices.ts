@@ -2,7 +2,6 @@ import type { Services } from "../context.ts";
 import { AvailabilityServiceImpl } from "../services/AvailabilityService/AvailabilityServiceImpl.ts";
 import { GameServiceImpl } from "../services/GameService/GameServiceImpl.ts";
 import { MessageServiceImpl } from "../services/MessageService/MessageServiceImpl.ts";
-import { PlayerServiceImpl } from "../services/PlayerService/PlayerServiceImpl.ts";
 import { TeamServiceImpl } from "../services/TeamService/TeamServiceImpl.ts";
 import type { LlmClient } from "../integrations/llm/LlmClient.ts";
 import type { Clock } from "../time/Clock.ts";
@@ -24,8 +23,8 @@ const DEFAULT_NOW = new Date("2026-12-10T18:00:00Z");
  * check what was stored.
  */
 export const buildServices = (
-  /** A fixed instant, or a clock the test moves. */
-  now: Date | Clock = DEFAULT_NOW,
+  /** A fixed instant, or a function for a test that moves the clock. */
+  now: Date | (() => Date) = DEFAULT_NOW,
   { llmClient = new FakeLlmClient() }: { llmClient?: LlmClient } = {},
 ) => {
   const repositories = {
@@ -36,7 +35,7 @@ export const buildServices = (
     availabilityRepository: new FakeAvailabilityRepository(),
   };
   const { teamRepository, playerRepository, gameRepository } = repositories;
-  const clock: Clock = now instanceof Date ? { now: () => now } : now;
+  const clock: Clock = { now: typeof now === "function" ? now : () => now };
   const availabilityService = new AvailabilityServiceImpl(
     repositories.availabilityRepository,
     gameRepository,
@@ -45,7 +44,6 @@ export const buildServices = (
   );
   const services: Services = {
     teamService: new TeamServiceImpl(teamRepository, playerRepository),
-    playerService: new PlayerServiceImpl(playerRepository),
     gameService: new GameServiceImpl(gameRepository, teamRepository, clock),
     availabilityService,
     messageService: new MessageServiceImpl(

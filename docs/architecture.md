@@ -59,10 +59,14 @@ reference implementation to copy patterns from):
 Each service owns one area of rules. Its interface is the contract the edges
 depend on; the `Impl` is free to change behind it.
 
+Services are **feature-based and opinionated**, not one per model: the roster
+belongs to the team, so `TeamService` owns players (`addPlayer`), and there is
+no `PlayerService` that would only pass calls through to its repository. A new
+service earns its place with rules of its own.
+
 | Service | Public methods | Called by |
 |---|---|---|
-| `TeamService` | `fetchByOwner`, `create`, `update`, `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner` |
-| `PlayerService` | `list` (with whether the sample team is loaded), `create`, `remove` | tRPC roster; MCP `get_roster` |
+| `TeamService` | `fetchByOwner`, `create`, `update`; the roster: `fetchRoster` (with whether the sample team is loaded), `addPlayer`, `removePlayer`; `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner`; MCP `get_roster` |
 | `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
 | `AvailabilityService` | `set` (owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
 | `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` | webhook; tRPC; MCP `list_review_queue` |

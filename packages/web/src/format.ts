@@ -15,6 +15,10 @@ export const TIME_ZONES = [
   { value: "America/New_York", label: "Eastern (New York)" },
 ];
 
+/** Input limits, matching the API's Zod schemas so its raw rejection never shows. */
+export const MAX_NAME_LENGTH = 80;
+export const MAX_PHONE_LENGTH = 32;
+
 export const DEFAULT_TIME_ZONE = "America/Los_Angeles";
 
 /** The league's four start times, as the API's 24-hour wall time. */

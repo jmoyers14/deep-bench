@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { MessageClassificationRequest } from "../../integrations/llm/LlmClient.ts";
 import { buildServices } from "../../testing/buildServices.ts";
 import { FakeLlmClient, type Reading } from "../../testing/FakeLlmClient.ts";
-import type { Clock } from "../../time/Clock.ts";
 import { webhookSignatureFor } from "../webhookSignature.ts";
 
 const PACIFIC = "America/Los_Angeles";
@@ -34,9 +33,8 @@ const deferred = <T>() => {
 /** A team with two players and four Monday games, and a clock the test moves. */
 const setUp = async () => {
   let now = THURSDAY_MORNING;
-  const clock: Clock = { now: () => now };
   const llmClient = new FakeLlmClient();
-  const built = buildServices(clock, { llmClient });
+  const built = buildServices(() => now, { llmClient });
   const { teamRepository, playerRepository, gameRepository } =
     built.repositories;
   const team = await teamRepository.create({

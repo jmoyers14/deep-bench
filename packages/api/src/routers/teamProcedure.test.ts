@@ -18,7 +18,7 @@ describe("teamProcedure", () => {
   test("a captain without a team gets NOT_FOUND from team-scoped procedures", async () => {
     const caller = callerFor("user_new");
 
-    await expect(caller.players.list()).rejects.toMatchObject({
+    await expect(caller.team.roster()).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
@@ -31,19 +31,19 @@ describe("teamProcedure", () => {
     await captainB.team.create({ name: "B", timeZone: PACIFIC });
     await captainA.team.loadSample();
     await captainA.games.loadSample();
-    const { players } = await captainA.players.list();
+    const { players } = await captainA.team.roster();
 
-    const rosterB = await captainB.players.list();
+    const rosterB = await captainB.team.roster();
     const scheduleB = await captainB.games.list();
-    const removal = await captainB.players
-      .remove({ playerId: players[0].id })
+    const removal = await captainB.team
+      .removePlayer({ playerId: players[0].id })
       .catch((error: unknown) => error);
 
     expect(rosterB.players).toEqual([]);
     expect(scheduleB.games).toEqual([]);
     expect(removal).toBeInstanceOf(TRPCError);
     expect((removal as TRPCError).code).toBe("NOT_FOUND");
-    expect((await captainA.players.list()).players).toHaveLength(12);
+    expect((await captainA.team.roster()).players).toHaveLength(12);
   });
 
   test("the team the captain sees never carries its webhook secret", async () => {

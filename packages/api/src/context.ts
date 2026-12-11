@@ -3,13 +3,11 @@ import type { Logger } from "./logging/Logger.ts";
 import type { AvailabilityService } from "./services/AvailabilityService/AvailabilityService.ts";
 import type { GameService } from "./services/GameService/GameService.ts";
 import type { MessageService } from "./services/MessageService/MessageService.ts";
-import type { PlayerService } from "./services/PlayerService/PlayerService.ts";
 import type { TeamService } from "./services/TeamService/TeamService.ts";
 
 /** The services the tRPC edge calls, by interface. */
 export interface Services {
   teamService: TeamService;
-  playerService: PlayerService;
   gameService: GameService;
   availabilityService: AvailabilityService;
   messageService: MessageService;

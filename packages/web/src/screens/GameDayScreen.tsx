@@ -14,7 +14,7 @@ interface GameDayProps {
 /** Placeholder until the game dashboard lands: the header and the next game. */
 export const GameDayScreen = ({ team, games }: GameDayProps) => {
   const navigate = useNavigate();
-  const roster = useQuery(trpc.players.list.queryOptions());
+  const roster = useQuery(trpc.team.roster.queryOptions());
   const playerCount = roster.data?.players.length ?? 0;
   const now = new Date().toISOString();
   const nextGame = games.find((game) => game.startsAt > now);

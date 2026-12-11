@@ -42,7 +42,7 @@ conventions.
 - **Phone numbers without a `+` are taken as North American.** The league is
   local; a teammate abroad can be entered in full E.164 (`+44…`).
 - **No editing a saved teammate or game**, only remove and re-add (as
-  `docs/ux.md` already calls for), so `PlayerService.update` waits for a caller.
+  `docs/ux.md` already calls for), so `TeamService` has no `updatePlayer` until something calls it.
 
 ## A note on `docs/`
 
