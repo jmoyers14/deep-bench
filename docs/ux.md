@@ -114,6 +114,11 @@ screen the phone stacks below.
   status to the picked game with the text as evidence, and **Dismiss** clears
   it. An unknown number gets only Dismiss. When a newer status was kept, the
   list says so.
+- A text swearing off a team ("never playing sin bin again") shows the reason
+  **Out vs Sin Bin** and, instead of the picker, one button **Out for all N
+  games vs Sin Bin** (the games against them on the schedule now) plus
+  **Dismiss**. When the team isn't on the schedule, or has no games left, it
+  says so and offers only Dismiss.
 - A column of game cards, soonest first. The next game is **open by default**;
   clicking a header opens that game and closes the others.
 - **Collapsed card:** date block (month, big day number), "vs Opponent",
@@ -144,7 +149,7 @@ reply to its suggested game, so that game isn't "No replies yet".
   - **In · vs Pylon Kings** (green), **Out · vs Pylon Kings** (gray),
     **Needs review · Hedged** (amber), **Ignored · not about a game** (plain).
 - A text box and send button; Enter sends. The thread scrolls to the newest.
-- **Play Monday's group chat** sends the 14 scripted texts about a second
+- **Play Monday's group chat** sends the 15 scripted texts about a second
   apart, opens the Monday game, and shows "Playing…" until done. It is enabled
   only when both the sample team and the sample schedule are loaded, with a
   one-line note saying so otherwise. It always targets the sample's Monday game,

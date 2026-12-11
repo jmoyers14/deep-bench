@@ -131,6 +131,7 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
       return {
         outcome: "review",
         reason: reviewReasonFor(message),
+        opponent: message.opponent,
         isResolved: message.resolvedAt !== null,
       };
     }

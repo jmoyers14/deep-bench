@@ -18,11 +18,14 @@ export interface MessageClassificationRequest {
   sentAt: string;
   /** The only games the answer may name. */
   games: OfferedGame[];
+  /** The team's distinct opponents across its schedule: the only teams the answer may name. */
+  opponents: string[];
   /** The same player's previous few messages, oldest first. */
   earlierMessages: EarlierMessage[];
 }
 
-export type Intent = "availability" | "sub_offer" | "question" | "chatter";
+export type Intent =
+  "availability" | "opponent_out" | "sub_offer" | "question" | "chatter";
 export type ReadStatus = "in" | "out" | "maybe";
 export type Certainty = "clear" | "ambiguous";
 
@@ -31,6 +34,8 @@ export interface MessageClassification {
   intent: Intent;
   /** One of the offered game ids, or null when the message names none. */
   gameId: string | null;
+  /** For opponent_out: one of the offered opponents, or null when it names none of them. */
+  opponent: string | null;
   status: ReadStatus | null;
   certainty: Certainty;
   /** The words of the message the reading rests on. */

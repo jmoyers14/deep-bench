@@ -1,5 +1,5 @@
 /**
- * The classifier's eval: sends the 14 replay messages from
+ * The classifier's eval: sends the 15 replay messages from
  * docs/sample-data.md through the real pipeline (real AnthropicClient, fake
  * repositories) for a freshly seeded sample team, and prints expected vs
  * actual per message, then the accuracy. Saves nothing.
@@ -14,7 +14,14 @@ import { webhookSignatureFor } from "../src/services/webhookSignature.ts";
 import { buildServices } from "../src/testing/buildServices.ts";
 import { silentLogger } from "../src/testing/silentLogger.ts";
 
-const FIELDS = ["intent", "status", "gameId", "certainty", "outcome"] as const;
+const FIELDS = [
+  "intent",
+  "status",
+  "gameId",
+  "opponent",
+  "certainty",
+  "outcome",
+] as const;
 type Field = (typeof FIELDS)[number];
 type FieldValues = Record<Field, string | null>;
 
@@ -81,6 +88,7 @@ for (const [index, scripted] of GROUP_CHAT.entries()) {
       typeof expected.gameNumber === "number"
         ? `game ${expected.gameNumber}`
         : expected.gameNumber,
+    opponent: expected.opponent,
     certainty: expected.certainty,
     outcome: expected.outcome,
   };
@@ -88,6 +96,7 @@ for (const [index, scripted] of GROUP_CHAT.entries()) {
     intent: reading?.intent ?? null,
     status: reading?.status ?? null,
     gameId: gameLabel(reading?.gameId ?? null),
+    opponent: reading?.opponent ?? null,
     certainty: reading?.certainty ?? null,
     outcome: stored?.outcome ?? null,
   };
@@ -113,6 +122,7 @@ for (const [index, scripted] of GROUP_CHAT.entries()) {
     intent: show("intent"),
     status: show("status"),
     gameId: show("gameId"),
+    opponent: show("opponent"),
     certainty: show("certainty"),
     outcome: show("outcome"),
     ok: misses.length === 0 ? "✓" : "✗",

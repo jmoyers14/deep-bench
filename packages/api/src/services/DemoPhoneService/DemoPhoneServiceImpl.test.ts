@@ -76,6 +76,7 @@ describe("DemoPhoneService.send", () => {
     llmClient.reply = () => ({
       intent: "availability",
       gameId: pylonKings.id,
+      opponent: null,
       status: "in",
       certainty: "clear",
       evidence: "I'm in monday",
@@ -143,7 +144,7 @@ describe("DemoPhoneService.send", () => {
 });
 
 describe("DemoPhoneService.playGroupChat", () => {
-  test("sends the fourteen scripted texts in order through the webhook", async () => {
+  test("sends the scripted texts in order through the webhook", async () => {
     const { demoPhoneService, smsWebhookClient, teamA } = await setUp();
 
     await demoPhoneService.playGroupChat(teamA.id);

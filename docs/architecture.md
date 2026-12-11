@@ -17,8 +17,9 @@ also ask Claude about the team over MCP.
 
 | The LLM decides | Code decides |
 |---|---|
-| What a message means: intent, status, which offered game it refers to, whether the text is clear or ambiguous, the quoted evidence | Who sent it (phone → player, no LLM) |
+| What a message means: intent, status, which offered game (or, for `opponent_out`, which offered opponent) it refers to, whether the text is clear or ambiguous, the quoted evidence | Who sent it (phone → player, no LLM) |
 | | Which game a message applies to when the model says none (next game within 7 days, else review) |
+| | Which games "out vs an opponent" covers (that team's games still to start) |
 | | Whether to apply or queue (intent, certainty, a resolved game) |
 | | Ordering: a message only overrides a status set by an older message |
 | | All date and time math, in the team's time zone |
@@ -26,7 +27,8 @@ also ask Claude about the team over MCP.
 
 The model sees only the games code offers it (the next 3, by id and a readable
 label) and must return one of those ids or `null`; any other id is treated as
-`null`. LLM output is validated with Zod; output that fails validation, or a
+`null`. The same holds for `opponent`: one of the team's distinct opponents
+across its schedule, or `null`. LLM output is validated with Zod; output that fails validation, or a
 failed call, sends the message to the review queue — a message is never lost
 and never guessed at.
 
@@ -69,7 +71,7 @@ service earns its place with rules of its own.
 | `TeamService` | `fetchByOwner`, `create`, `update`; the roster: `fetchRoster` (with whether the sample team is loaded), `addPlayer`, `removePlayer`; `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner`; MCP `get_roster` |
 | `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`, `fetchDashboard` (each game still to play: availability, evidence, review items, counts, readiness); later `listUpcoming` | tRPC; MCP `list_upcoming_games`, `get_game` |
 | `AvailabilityService` | `set` (sets or, with `null`, clears a status; owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
-| `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` (`in` / `out` / `dismiss`) | webhook; tRPC; MCP `list_review_queue` |
+| `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` (`in` / `out` / `out_for_opponent` / `dismiss`) | webhook; tRPC; MCP `list_review_queue` |
 | `DemoPhoneService` | `listThread` (the team line's stored texts and what code did with each), `send`, `playGroupChat` (sign and POST to the webhook through the `SmsWebhookClient` port), `reset` (clears the team's messages and availability) | tRPC |
 
 The webhook edge passes the raw body and signature header to
@@ -140,7 +142,7 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
 | `Player` | `teamId`, `name`, `nicknames[]`, `phone` (E.164), `position` (`F`/`D`/`G`) | Unique `(teamId, phone)` |
 | `Game` | `teamId`, `startsAt` (UTC), `rink`, `opponent` | Unique `(teamId, startsAt)` |
 | `Availability` | `teamId`, `gameId`, `playerId`, `status`, `source` (`manual`/`sms`/`mcp`), `messageId?`, `setAt` | Unique `(gameId, playerId)`; no row = `no_response`. `setAt` is when the status was said (a text's `receivedAt`, else now); every write is conditional on it |
-| `Message` | `teamId`, `playerId?`, `gameId?` (the game code resolved it to), `from`, `body`, `receivedAt`, `providerMessageId`, `classification?`, `outcome` (`applied`/`review`/`ignored`), `resolvedAt?` | Unique `(teamId, providerMessageId)` |
+| `Message` | `teamId`, `playerId?`, `gameId?` (the game code resolved it to), `opponent?` (the team an `opponent_out` text named), `from`, `body`, `receivedAt`, `providerMessageId`, `classification?`, `outcome` (`applied`/`review`/`ignored`), `resolvedAt?` | Unique `(teamId, providerMessageId)` |
 
 `classification` holds the model's output plus `model`, `inputTokens`,
 `outputTokens` and `latencyMs`, so cost and latency are visible per message.
@@ -160,13 +162,18 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
 4. **Classify.** One `messages.parse` call to `claude-haiku-5-5` (fast and
    cheap for a per-message call) at effort `low`, with structured output
    against a Zod schema:
-   `{ intent: availability | sub_offer | question | chatter, gameId | null,
-   status: in | out | maybe | null, certainty: clear | ambiguous, evidence }`.
-   The schema is built per call so `gameId` can only be one of the offered ids
-   or `null`. The system prompt holds the fixed instructions, intent
-   definitions, rules and examples; the user message holds this call's data in
-   tags: the message, its timestamp in the team's time zone, the next 3 games,
-   and that player's last few messages. Check `stop_reason` before reading the
+   `{ intent: availability | opponent_out | sub_offer | question | chatter,
+   gameId | null, opponent | null, status: in | out | maybe | null,
+   certainty: clear | ambiguous, evidence }`.
+   `opponent_out` is declining to play a named team in general ("never
+   playing sin bin again"); a text about one game against them is
+   `availability`. The schema is built per call so `gameId` can only be one of
+   the offered ids and `opponent` one of the team's opponents, or `null`. The
+   system prompt holds the fixed instructions, intent definitions, rules and
+   examples; the user message holds this call's data in tags: the message, its
+   timestamp in the team's time zone, the next 3 games, every opponent on the
+   schedule (the team named may not be among the next 3 games), and that
+   player's last few messages. Check `stop_reason` before reading the
    output.
 5. **Decide** (code):
    - The game: the one the model named (an id it wasn't offered counts as
@@ -177,13 +184,19 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
      newer one is `ignored` (superseded, nothing to review).
    - `availability` that is `ambiguous`, or with no resolvable game → `review`.
    - `sub_offer` or `question` → `review`. `chatter` → `ignored`.
+   - `opponent_out` → always `review`, with the opponent stored on the
+     message and no game: one text would change several games, and trash talk
+     may only be venting, so it is the captain's call.
    - A failed call or unusable output → `review`.
 6. **Respond 200.** Processing is inline for v1. Production version: enqueue
    after step 2 and process from a queue with retries (Cloud Tasks, as in
    Landscape), which the dedupe key already makes safe.
 7. **Review.** The captain resolves a review item as `in` or `out` (applied
    to the message's player and game as that message, so a newer text still
-   wins) or `dismiss`es it. Manual changes go through `availability.set`.
+   wins) or `dismiss`es it. An `opponent_out` item resolves as
+   `out_for_opponent`: `out` for every game vs that opponent still to start,
+   each as that message, so a newer text about any one of them still wins.
+   It covers the games on the schedule now, not games added later. Manual changes go through `availability.set`.
 
 **Why certainty and not a confidence score:** a 0..1 number the model reports
 about itself is generated text, not a measured probability, so a threshold on

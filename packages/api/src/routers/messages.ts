@@ -19,7 +19,7 @@ export const messagesRouter = router({
     .input(
       z.object({
         messageId: objectId(),
-        decision: z.enum(["in", "out", "dismiss"]),
+        decision: z.enum(["in", "out", "out_for_opponent", "dismiss"]),
         /** Defaults to the game the message was resolved to. */
         gameId: objectId().optional(),
       }),

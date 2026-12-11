@@ -68,6 +68,10 @@ export interface ReviewItem {
   from: string;
   body: string;
   reason: ReviewReason;
+  /** For an opponent_out text: the team the player won't play, if it's on the schedule. */
+  opponent: string | null;
+  /** How many games still to play vs `opponent`: what "Out for all N games" covers. */
+  opponentGameCount: number;
   receivedAt: Date;
 }
 

@@ -69,8 +69,18 @@ conventions.
   text older than the clear, processed after it, can set the status again.
 - **Unknown numbers can only be dismissed from review**, not added to the
   roster from there; the captain adds the teammate on the roster screen.
-- **The eval is the 14 replay messages, run by hand** (`bun run
-  eval:classifier`), not in CI, since it calls the real model.
+- **"Out vs an opponent" covers the games on the schedule now.** Approving
+  "never playing sin bin again" marks the player out for the Sin Bin games
+  already scheduled; a Sin Bin game added later starts as no reply.
+- **The eval is the 15 replay messages, run by hand** (`bun run
+eval:classifier`), not in CI, since it calls the real model.
+
+## What I'd do next
+
+- **Standing opponent rules.** Store "Portman is out vs Sin Bin" as a rule
+  once the captain approves it, so games against them added later start as
+  out (with the original text as evidence) instead of no reply, and the
+  captain can lift the rule when the feud ends.
 
 ## A note on `docs/`
 

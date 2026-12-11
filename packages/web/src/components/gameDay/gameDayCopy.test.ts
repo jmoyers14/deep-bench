@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { readinessCopyFor, threadTagCopyFor } from "./gameDayCopy.ts";
+import {
+  opponentOutActionLabelFor,
+  readinessCopyFor,
+  threadTagCopyFor,
+} from "./gameDayCopy.ts";
 
 describe("readinessCopyFor", () => {
   test("ready counts the skaters and the goalie", () => {
@@ -69,8 +73,31 @@ describe("threadTagCopyFor", () => {
       threadTagCopyFor({
         outcome: "review",
         reason: "hedged",
+        opponent: null,
         isResolved: false,
       }),
     ).toEqual({ label: "Needs review · Hedged", tone: "review" });
+  });
+
+  test("a text swearing off a team names the team", () => {
+    expect(
+      threadTagCopyFor({
+        outcome: "review",
+        reason: "opponent_out",
+        opponent: "Sin Bin",
+        isResolved: false,
+      }),
+    ).toEqual({ label: "Needs review · Out vs Sin Bin", tone: "review" });
+  });
+});
+
+describe("opponentOutActionLabelFor", () => {
+  test("counts the games it covers", () => {
+    expect(opponentOutActionLabelFor("Sin Bin", 2)).toBe(
+      "Out for all 2 games vs Sin Bin",
+    );
+    expect(opponentOutActionLabelFor("Sin Bin", 1)).toBe(
+      "Out for the 1 game vs Sin Bin",
+    );
   });
 });
