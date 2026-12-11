@@ -67,7 +67,8 @@ opens Clerk. Not in the prototype.
 
 The same pattern as the roster.
 
-- **Games card** with **Load sample schedule** and **Add a game** in the corner.
+- **Games card** with **Load sample schedule**, **Import schedule** and **Add a
+  game** in the corner.
 - **Add a game** opens a draft card: Date, Time (the league's four slots:
   6:15, 7:10, 8:05, 9:00 PM), Opponent; **Save game** / **Cancel**.
 - Save is disabled until there is a date and an opponent. Past dates are
@@ -77,6 +78,52 @@ The same pattern as the roster.
   list in date order. Same loaded/disabled behavior as the sample team.
 - Rows: date, time, "vs Opponent", rink, remove. **Back** and **Go to game day**
   (disabled until there is a game).
+
+### Import schedule
+
+For a captain whose league posts its schedule online (e.g. TeamSideline's
+printable view): copy the page, paste it, check the list, add.
+
+```
+┌ (draft card) ───────────────────────────────────────────────────────┐
+│ League schedule                                                     │
+│ ┌─────────────────────────────────────────────────────────────────┐ │
+│ │ Week 1                                                          │ │
+│ │ Mon 11/2  7:10 PM  01762  District 5  4  Five Hole Society  2 … │ │
+│ └─────────────────────────────────────────────────────────────────┘ │
+│ Games for District 5 are picked out; other teams' games are left out.│
+│ ◌ Reading the schedule… this takes about 15 seconds.                │
+│                                      [Cancel] [Read schedule]       │
+└─────────────────────────────────────────────────────────────────────┘
+┌ FOUND 7 GAMES FOR DISTRICT 5 ───────────────────────────────────────┐
+│ Mon, Nov 2, 2026    7:10 PM   vs Five Hole Society     E Rink       │
+│ …                                                                   │
+│ Mon, Jan 4, 2027    9:00 PM   vs Five Hole Society     E Rink       │
+│ Not added (7)                                                       │
+│ [Not a game] Mon 11/16  6:15 PM  01766  District 5  Sin Bin  E Rink │
+│ [Bye week] Bye District 5                                           │
+│ [Couldn't read the time] Mon 1/11  TBD  01783  District 5  …        │
+│ 22 rows about other teams left out.                                 │
+│ [Back to paste]                       [Cancel] [Add 7 games]        │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+- **Import schedule** opens a draft card with a textarea. **Read schedule** is
+  disabled until something is pasted; while the model reads (about 15
+  seconds), a spinner line says so.
+- The **preview** lists the team's games found (date with year, time, "vs
+  Opponent", rink) and, under **Not added**, each of the team's rows that won't
+  be added with why: Bye week, Not a game (notes, rainouts), Already on your
+  schedule, Listed twice, or, in amber because the captain may want to add it
+  by hand, Couldn't read the date / time, No opponent. Other teams' rows are
+  only counted.
+- No games found: the card says to check the team name against the league's
+  spelling and lists the teams the paste does name.
+- **Add N games** saves them (skipping any start time already taken) and
+  closes the card; **Back to paste** keeps the text for another try;
+  **Cancel** discards. Nothing is saved before Add.
+- Errors (model failure, team not named yet) show in one red line, and the
+  paste is kept.
 
 ## 3. Game day
 

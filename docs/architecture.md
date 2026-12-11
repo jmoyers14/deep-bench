@@ -23,6 +23,7 @@ also ask Claude about the team over MCP.
 | | Ordering: a message only overrides a status set by an older message |
 | | All date and time math, in the team's time zone |
 | | Readiness, counts, and every number shown to the captain |
+| What each row of a pasted league schedule says: kind (game / bye / other), date, time, teams and rink, copied as written | Each row's date and time in the team's time zone, the year when it isn't written, which rows are the team's, the opponent, and what to skip |
 
 The model sees only the games code offers it (the next 3, by id and a readable
 label) and must return one of those ids or `null`; any other id is treated as
@@ -63,7 +64,8 @@ depend on; the `Impl` is free to change behind it.
 |---|---|---|
 | `TeamService` | `fetchByOwner`, `create`, `update`, `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner` |
 | `PlayerService` | `list` (with whether the sample team is loaded), `create`, `remove` | tRPC roster; MCP `get_roster` |
-| `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
+| `GameService` | `list` (with whether the sample schedule is loaded), `create`, `createMany` (confirmed import; skips taken start times), `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
+| `ScheduleImportService` | `preview` (extract → decide; saves nothing) | tRPC |
 | `AvailabilityService` | `set` (owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
 | `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` | webhook; tRPC; MCP `list_review_queue` |
 | `DemoPhoneService` | `send`, `playGroupChat` (sign and POST to the webhook) | tRPC |
@@ -205,6 +207,33 @@ Tools, all scoped to the token's team:
 
 In the app, the server's LLM parses messages. Over MCP, the user's own Claude
 does the reading and the server only validates and saves.
+
+## Schedule import
+
+The captain pastes a league schedule (a league site's printable view, copied as
+text) and gets the team's games added. Same split as the classifier:
+
+1. **Extract** (LLM). `LlmClient.extractSchedule`: one `messages.parse` call to
+   `claude-haiku-5-5` at effort `low`, structured output from a Zod schema: a
+   row per schedule line with `kind` (`game` / `bye` / `other`), `date` and
+   `time` exactly as written, `homeTeam`, `awayTeam`, `rink`, and the `line`
+   itself. Instructions in the system prompt; the paste in the user message
+   inside `<schedule>` tags, as data. `stop_reason` is checked before the
+   output is read. The model never converts a date or decides which team is
+   ours.
+2. **Decide** (code). `scheduleImportService.preview`: keep rows where the
+   team's name matches home or away (case-insensitive), opponent = the other
+   team; read the date and time in the team's time zone, inferring a missing
+   year as the one that puts the date closest to today; skip byes, notes,
+   rained-out rows, games already scheduled at that start time, and repeats in
+   the paste. Rows that can't be read are reported, never guessed.
+3. **Confirm.** The preview goes back to the browser; "Add N games" calls
+   `gameService.createMany`. A failed model call is a `BAD_REQUEST` the
+   captain can retry, since nothing was saved.
+
+`packages/api/scripts/previewScheduleImport.ts` runs the real model on
+`src/sample/leagueSchedule.txt` (a TeamSideline-style fixture with the sample
+data's invented teams) and prints the preview.
 
 ## Web
 

@@ -44,6 +44,20 @@ conventions.
 - **No editing a saved teammate or game**, only remove and re-add (as
   `docs/ux.md` already calls for), so `PlayerService.update` waits for a caller.
 
+- **Schedule import reads one paste, not a league URL.** Fetching league sites
+  means scraping each one's HTML; copying the printable view as text works for
+  any site and keeps the model's job to reading.
+- **Import doesn't check the written weekday against the inferred date**, and
+  doesn't match team names that are spelled differently (a team named
+  "District Five" won't find "District 5" rows). The preview lists the teams
+  the paste names so the captain can fix their team name and retry.
+- **Rained-out rows are skipped; their makeup games come from the rows the
+  league site lists for them.** The rescheduling note itself isn't turned into a
+  game, so a site that only announces a makeup in a note needs that game added
+  by hand.
+- **Imports keep played games.** The schedule screen allows past games, so an
+  import brings in the whole season as pasted.
+
 ## A note on `docs/`
 
 The `docs/` folder (architecture, coding style, sample data, review prompt) was
