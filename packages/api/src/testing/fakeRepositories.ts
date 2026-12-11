@@ -258,6 +258,30 @@ export class FakeAvailabilityRepository implements AvailabilityRepository {
   async removeAllForTeam(teamId: string) {
     removeWhere(this.availabilities, (row) => row.teamId === teamId);
   }
+
+  async clearUnlessNewer(
+    teamId: string,
+    {
+      gameId,
+      playerId,
+      setAt,
+    }: { gameId: string; playerId: string; setAt: Date },
+  ) {
+    const index = this.availabilities.findIndex(
+      (row) =>
+        row.teamId === teamId &&
+        row.gameId === gameId &&
+        row.playerId === playerId,
+    );
+    if (index === -1) {
+      return true;
+    }
+    if (this.availabilities[index].setAt > setAt) {
+      return false;
+    }
+    this.availabilities.splice(index, 1);
+    return true;
+  }
 }
 
 // In place, because tests hold the arrays these fakes expose.

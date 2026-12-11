@@ -1,6 +1,3 @@
-/** The header the SMS webhook reads the body's HMAC from. */
-export const SMS_SIGNATURE_HEADER = "X-DeepBench-Signature";
-
 /** A delivery as an SMS provider would send it: the exact body and its signature. */
 export interface SignedSmsDelivery {
   rawBody: string;

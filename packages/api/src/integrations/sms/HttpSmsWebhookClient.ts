@@ -3,10 +3,10 @@ import {
   SERVER_CONFIG_TOKEN,
   type ServerConfig,
 } from "../../config/serverConfig.ts";
-import {
-  SMS_SIGNATURE_HEADER,
-  type SignedSmsDelivery,
-  type SmsWebhookClient,
+import { WEBHOOK_SIGNATURE_HEADER } from "../../services/webhookSignature.ts";
+import type {
+  SignedSmsDelivery,
+  SmsWebhookClient,
 } from "./SmsWebhookClient.ts";
 
 /**
@@ -26,7 +26,7 @@ export class HttpSmsWebhookClient implements SmsWebhookClient {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        [SMS_SIGNATURE_HEADER]: delivery.signature,
+        [WEBHOOK_SIGNATURE_HEADER]: delivery.signature,
       },
       body: delivery.rawBody,
     });

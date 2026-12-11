@@ -15,10 +15,14 @@ type ClassificationDoc = Omit<Classification, "gameId"> & {
   gameId: Types.ObjectId | null;
 };
 
-type MessageDoc = Omit<MessageRecord, "playerId" | "classification"> & {
+type MessageDoc = Omit<
+  MessageRecord,
+  "playerId" | "gameId" | "classification"
+> & {
   _id: Types.ObjectId;
   teamId: Types.ObjectId;
   playerId: Types.ObjectId | null;
+  gameId: Types.ObjectId | null;
   classification: ClassificationDoc | null;
 };
 
@@ -38,6 +42,7 @@ const toMessage = (doc: MessageDoc): Message => ({
   id: toId(doc._id),
   teamId: toId(doc.teamId),
   playerId: doc.playerId ? toId(doc.playerId) : null,
+  gameId: doc.gameId ? toId(doc.gameId) : null,
   from: doc.from,
   body: doc.body,
   receivedAt: doc.receivedAt,

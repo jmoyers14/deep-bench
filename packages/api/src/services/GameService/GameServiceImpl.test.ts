@@ -107,6 +107,27 @@ describe("GameService.loadSample: the season", () => {
   });
 });
 
+describe("GameService.loadSample: reloading later", () => {
+  test("after game 1 starts, loading again never puts two games on one night", async () => {
+    let now = new Date("2026-12-15T03:00:00Z"); // Mon Dec 14, 7:00 PM PST
+    const services = buildServices(() => now);
+    const team = await services.teamService.create("user_a", {
+      name: "",
+      timeZone: PACIFIC,
+    });
+    await services.gameService.loadSample(team.id);
+    now = new Date("2026-12-15T05:00:00Z"); // 9:00 PM, game 1 has started
+
+    await services.gameService.loadSample(team.id);
+
+    const { games } = await services.gameService.list(team.id);
+    const nights = games.map((game) =>
+      game.startsAt.toLocaleDateString("en-US", { timeZone: PACIFIC }),
+    );
+    expect(new Set(nights).size).toBe(nights.length);
+  });
+});
+
 describe("GameService.create", () => {
   test("stores the date and slot as an instant in the team's time zone", async () => {
     const { gameService, team } = await teamAt(

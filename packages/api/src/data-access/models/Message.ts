@@ -28,6 +28,8 @@ const messageSchema = new Schema(
   {
     teamId: { type: Schema.Types.ObjectId, required: true },
     playerId: { type: Schema.Types.ObjectId, default: null },
+    // The game code resolved the message to; null for an unknown sender.
+    gameId: { type: Schema.Types.ObjectId, default: null },
     from: { type: String, required: true },
     body: { type: String, default: "" },
     receivedAt: { type: Date, required: true },

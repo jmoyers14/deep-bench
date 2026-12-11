@@ -41,7 +41,7 @@ const setStatus = (
   status: AvailabilityStatus,
   messageId: string | null = null,
 ) =>
-  repositories.availability.saveUnlessNewer(team.id, {
+  repositories.availabilityRepository.saveUnlessNewer(team.id, {
     gameId,
     playerId,
     status,
@@ -68,8 +68,9 @@ const storeMessage = async (
   record: Partial<MessageRecord>,
 ) => {
   sid += 1;
-  const message = await repositories.message.createOnce(team.id, {
+  const message = await repositories.messageRepository.createOnce(team.id, {
     playerId: null,
+    gameId: null,
     from: "+17605550199",
     body: "",
     receivedAt: NOW,
@@ -251,6 +252,7 @@ describe("GameService.fetchDashboard: players and evidence", () => {
       playerId: goalie.id,
       from: goalie.phone ?? "",
       body: "back feels good. I'm in",
+      gameId,
       classification: { ...clearReading, gameId },
       outcome: "applied",
     });
@@ -276,6 +278,7 @@ describe("GameService.fetchDashboard: needs review", () => {
       playerId: banks.id,
       from: banks.phone ?? "",
       body: "can't do monday but I'm in for sin bin",
+      gameId: sinBin.id,
       classification: {
         ...clearReading,
         gameId: sinBin.id,

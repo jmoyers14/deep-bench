@@ -19,7 +19,6 @@ import {
   TEAM_REPOSITORY_TOKEN,
 } from "../../data-access/tokens.ts";
 import type { SmsWebhookClient } from "../../integrations/sms/SmsWebhookClient.ts";
-import { buildSmsSignature } from "../../integrations/sms/smsSignature.ts";
 import { SMS_WEBHOOK_CLIENT_TOKEN } from "../../integrations/tokens.ts";
 import {
   SAMPLE_GROUP_CHAT,
@@ -31,6 +30,7 @@ import type { GameService } from "../GameService/GameService.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type { TeamService } from "../TeamService/TeamService.ts";
 import { GAME_SERVICE_TOKEN, TEAM_SERVICE_TOKEN } from "../tokens.ts";
+import { webhookSignatureFor } from "../webhookSignature.ts";
 import {
   DEMO_PHONE_CONFIG_TOKEN,
   type DemoPhoneConfig,
@@ -133,7 +133,7 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
         isResolved: message.resolvedAt !== null,
       };
     }
-    const gameId = message.classification?.gameId;
+    const { gameId } = message;
     return {
       outcome: "applied",
       status: message.classification?.status ?? null,
@@ -185,7 +185,7 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
     });
     await this.smsWebhookClient.deliver(teamId, {
       rawBody,
-      signature: buildSmsSignature(rawBody, team.webhookSecret),
+      signature: webhookSignatureFor(team.webhookSecret, rawBody),
     });
   }
 }

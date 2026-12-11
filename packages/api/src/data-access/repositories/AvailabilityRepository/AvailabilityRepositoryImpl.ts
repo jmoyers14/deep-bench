@@ -66,4 +66,22 @@ export class AvailabilityRepositoryImpl implements AvailabilityRepository {
   async removeAllForTeam(teamId: string): Promise<void> {
     await AvailabilityModel.deleteMany({ teamId });
   }
+
+  async clearUnlessNewer(
+    teamId: string,
+    {
+      gameId,
+      playerId,
+      setAt,
+    }: { gameId: string; playerId: string; setAt: Date },
+  ): Promise<boolean> {
+    await AvailabilityModel.deleteOne({
+      teamId,
+      gameId,
+      playerId,
+      setAt: { $lte: setAt },
+    });
+    const newer = await AvailabilityModel.exists({ teamId, gameId, playerId });
+    return newer === null;
+  }
 }

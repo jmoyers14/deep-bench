@@ -1,7 +1,7 @@
 /** A game the model may refer to, by id, with a label it can read. */
 export interface OfferedGame {
   id: string;
-  /** Date, time and opponent on the team's wall clock, e.g. "Mon, Dec 14, 8:05 PM vs Pylon Kings". */
+  /** Date, time and opponent on the team's wall clock, e.g. "Mon, Dec 14, 2026 at 8:05 PM vs Pylon Kings". */
   label: string;
 }
 

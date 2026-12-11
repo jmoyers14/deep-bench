@@ -1,7 +1,11 @@
 import type { Services } from "../context.ts";
+import { AvailabilityServiceImpl } from "../services/AvailabilityService/AvailabilityServiceImpl.ts";
 import { GameServiceImpl } from "../services/GameService/GameServiceImpl.ts";
+import { MessageServiceImpl } from "../services/MessageService/MessageServiceImpl.ts";
 import { TeamServiceImpl } from "../services/TeamService/TeamServiceImpl.ts";
+import type { LlmClient } from "../integrations/llm/LlmClient.ts";
 import type { Clock } from "../time/Clock.ts";
+import { FakeLlmClient } from "./FakeLlmClient.ts";
 import {
   FakeAvailabilityRepository,
   FakeGameRepository,
@@ -9,30 +13,56 @@ import {
   FakePlayerRepository,
   FakeTeamRepository,
 } from "./fakeRepositories.ts";
+import { silentLogger } from "./silentLogger.ts";
+
+const DEFAULT_NOW = new Date("2026-12-10T18:00:00Z");
 
 /**
- * The real services over fake repositories and a fixed clock. The repositories
- * come back too, so a test can arrange stored messages and availability.
+ * The real services over fake repositories, a fake model and a clock. The
+ * repositories and model come back too, so a test can arrange their state and
+ * check what was stored.
  */
-export const buildServices = (now = new Date("2026-12-10T18:00:00Z")) => {
+export const buildServices = (
+  /** A fixed instant, or a function for a test that moves the clock. */
+  now: Date | (() => Date) = DEFAULT_NOW,
+  { llmClient = new FakeLlmClient() }: { llmClient?: LlmClient } = {},
+) => {
   const repositories = {
-    team: new FakeTeamRepository(),
-    player: new FakePlayerRepository(),
-    game: new FakeGameRepository(),
-    message: new FakeMessageRepository(),
-    availability: new FakeAvailabilityRepository(),
+    teamRepository: new FakeTeamRepository(),
+    playerRepository: new FakePlayerRepository(),
+    gameRepository: new FakeGameRepository(),
+    messageRepository: new FakeMessageRepository(),
+    availabilityRepository: new FakeAvailabilityRepository(),
   };
-  const clock: Clock = { now: () => now };
+  const { teamRepository, playerRepository, gameRepository } = repositories;
+  const clock: Clock = { now: typeof now === "function" ? now : () => now };
+  const availabilityService = new AvailabilityServiceImpl(
+    repositories.availabilityRepository,
+    gameRepository,
+    playerRepository,
+    clock,
+  );
   const services: Services = {
-    teamService: new TeamServiceImpl(repositories.team, repositories.player),
+    teamService: new TeamServiceImpl(teamRepository, playerRepository),
     gameService: new GameServiceImpl(
-      repositories.game,
-      repositories.team,
-      repositories.player,
-      repositories.availability,
-      repositories.message,
+      gameRepository,
+      teamRepository,
+      playerRepository,
+      repositories.availabilityRepository,
+      repositories.messageRepository,
       clock,
     ),
+    availabilityService,
+    messageService: new MessageServiceImpl(
+      teamRepository,
+      playerRepository,
+      gameRepository,
+      repositories.messageRepository,
+      availabilityService,
+      llmClient,
+      clock,
+      silentLogger,
+    ),
   };
-  return { ...services, repositories };
+  return { ...services, services, repositories, llmClient };
 };
