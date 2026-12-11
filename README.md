@@ -73,7 +73,7 @@ conventions.
   "never playing sin bin again" marks the player out for the Sin Bin games
   already scheduled; a Sin Bin game added later starts as no reply.
 - **The eval is the 15 replay messages, run by hand** (`bun run
-  eval:classifier`), not in CI, since it calls the real model.
+eval:classifier`), not in CI, since it calls the real model.
 
 ## What I'd do next
 

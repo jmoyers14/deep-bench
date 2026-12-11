@@ -25,11 +25,7 @@ export interface MessageClassificationRequest {
 }
 
 export type Intent =
-  | "availability"
-  | "opponent_out"
-  | "sub_offer"
-  | "question"
-  | "chatter";
+  "availability" | "opponent_out" | "sub_offer" | "question" | "chatter";
 export type ReadStatus = "in" | "out" | "maybe";
 export type Certainty = "clear" | "ambiguous";
 

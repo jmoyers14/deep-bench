@@ -63,7 +63,10 @@ const deliverySchema = z.object({
 
 type Delivery = z.infer<typeof deliverySchema>;
 
-const NOTHING_APPLIED: ReviewOutcome = { isApplied: false, updatedGameCount: 0 };
+const NOTHING_APPLIED: ReviewOutcome = {
+  isApplied: false,
+  updatedGameCount: 0,
+};
 
 @injectable()
 export class MessageServiceImpl implements MessageService {

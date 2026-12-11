@@ -5,7 +5,13 @@ const classificationSchema = new Schema(
   {
     intent: {
       type: String,
-      enum: ["availability", "opponent_out", "sub_offer", "question", "chatter"],
+      enum: [
+        "availability",
+        "opponent_out",
+        "sub_offer",
+        "question",
+        "chatter",
+      ],
       required: true,
     },
     gameId: { type: Schema.Types.ObjectId, default: null },

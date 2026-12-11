@@ -818,9 +818,7 @@ describe("MessageService: out against an opponent", () => {
     expect(context.repositories.availabilityRepository.availabilities).toEqual(
       [],
     );
-    const queue = await context.messageService.listReviewQueue(
-      context.team.id,
-    );
+    const queue = await context.messageService.listReviewQueue(context.team.id);
     expect(queue).toEqual([
       expect.objectContaining({ messageId, opponent: "Sin Bin" }),
     ]);
@@ -848,7 +846,11 @@ describe("MessageService: out against an opponent", () => {
   test("an opponent on an availability reading isn't stored as a team the player won't play", async () => {
     const context = await opponentSetUp();
     context.replyWith(
-      reading({ status: "out", gameId: context.sinBin.id, opponent: "Sin Bin" }),
+      reading({
+        status: "out",
+        gameId: context.sinBin.id,
+        opponent: "Sin Bin",
+      }),
     );
 
     await context.messageService.receive(

@@ -89,14 +89,37 @@ export const NEXT_STATUS: Record<PlayerStatus, "in" | "out" | null> = {
   out: null,
 };
 
-export const REVIEW_REASON_LABELS: Record<ReviewReason, string> = {
+const REVIEW_REASON_LABELS: Record<ReviewReason, string> = {
   unknown_sender: "Unknown number",
   unreadable: "Couldn't read it",
   question: "Question",
   sub_offer: "Sub offer",
+  opponent_out: "Out vs a team",
+  unknown_opponent: "Out vs a team not on the schedule",
   hedged: "Hedged",
   no_game: "No game named",
 };
+
+/** Why a text waits for review; a text swearing off a team names it ("Out vs Sin Bin"). */
+export const reviewReasonLabelFor = ({
+  reason,
+  opponent,
+}: {
+  reason: ReviewReason;
+  opponent: string | null;
+}): string =>
+  reason === "opponent_out" && opponent
+    ? `Out vs ${opponent}`
+    : REVIEW_REASON_LABELS[reason];
+
+/** The one action on an "Out vs <team>" review item. */
+export const opponentOutActionLabelFor = (
+  opponent: string,
+  gameCount: number,
+): string =>
+  gameCount === 1
+    ? `Out for the 1 game vs ${opponent}`
+    : `Out for all ${gameCount} games vs ${opponent}`;
 
 /** The tag under a bubble in the demo phone: what the app did with that text. */
 export const threadTagCopyFor = (
@@ -106,7 +129,7 @@ export const threadTagCopyFor = (
     return { label: "Ignored · not about a game", tone: "plain" };
   }
   if (tag.outcome === "review") {
-    const reason = REVIEW_REASON_LABELS[tag.reason];
+    const reason = reviewReasonLabelFor(tag);
     return tag.isResolved
       ? { label: `Reviewed · ${reason}`, tone: "plain" }
       : { label: `Needs review · ${reason}`, tone: "review" };
