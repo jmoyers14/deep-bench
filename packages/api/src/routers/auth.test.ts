@@ -1,21 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { TRPCError } from "@trpc/server";
 import type { Context } from "../context.ts";
-import type { Logger } from "../logging/Logger.ts";
 import { appRouter } from "../router.ts";
+import { buildServices } from "../testing/buildServices.ts";
+import { silentLogger } from "../testing/silentLogger.ts";
 import { createCallerFactory } from "../trpc.ts";
 
-const silentLogger: Logger = {
-  debug: () => {},
-  info: () => {},
-  warn: () => {},
-  error: () => {},
-  fatal: () => {},
-  child: () => silentLogger,
-};
-
 const callerFor = (auth: Context["auth"]) =>
-  createCallerFactory(appRouter)({ auth, log: silentLogger });
+  createCallerFactory(appRouter)({
+    auth,
+    log: silentLogger,
+    services: buildServices(),
+  });
 
 describe("auth.me", () => {
   test("a signed-out caller gets UNAUTHORIZED", async () => {

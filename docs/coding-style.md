@@ -22,7 +22,9 @@ sentence, fix the design before naming it.
 
 - **Every word needed, none repeated.** Include the words that remove
   ambiguity; drop the ones the receiver already says:
-  `playerService.create(teamId, draft)`, not `playerService.createPlayer(...)`.
+  `gameService.create(teamId, draft)`, not `gameService.createGame(...)`;
+  but `teamService.addPlayer(...)`, because the team service also owns the
+  team itself.
 - **Grammar follows side effects.** No side effects → noun phrase
   (`nextGame`, `readinessFor(game)`: a free function links the noun to its
   argument with a preposition, or uses `build*` when none fits). Side effects →

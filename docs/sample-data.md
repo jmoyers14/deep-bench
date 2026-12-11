@@ -1,7 +1,7 @@
 # Sample data
 
-Seed data for "Create sample team" and the script for the replay button. Modeled
-on a real adult roller hockey league (one outdoor rink, Monday nights, 4 time
+Seed data for "Load sample team" and "Load sample schedule", and the script for
+the replay button. Modeled on a real adult roller hockey league (one outdoor rink, Monday nights, 4 time
 slots, league-wide bye weeks, rainouts). Opponents and phone numbers are
 invented.
 Phone numbers use the 555-0100–0199 range, which is reserved for fiction.
@@ -40,11 +40,10 @@ has one goalie, so the readiness summary has something to say.
 
 ## Schedule
 
-Ten weekly Monday games **relative to the click**, so a reviewer opening the
-app weeks later still sees a live season:
+Eight upcoming Monday games **relative to the click**, so a reviewer opening
+the app weeks later still sees a live season. There are no past games:
 
 - **Game 1 is the soonest Monday whose 8:05 PM start is still in the future.**
-  Two earlier games (1 and 2 weeks before it) exist as past games.
 - One league-wide **bye week** after game 4: no game that Monday.
 - Start times rotate through the league's slots, in the team's time zone:
   8:05, 6:15, 9:00, 7:10, then repeat. Game 1 is always 8:05 PM.
@@ -52,8 +51,6 @@ app weeks later still sees a live season:
 
 | # | When (relative) | Time | Opponent |
 |---|---|---|---|
-| −2 | Game 1 − 14 days | 7:10 PM | Biscuit Bandits |
-| −1 | Game 1 − 7 days | 9:00 PM | Wet Floor Signs |
 | 1 | Next Monday | 8:05 PM | Pylon Kings |
 | 2 | + 7 days | 6:15 PM | Sin Bin |
 | 3 | + 14 days | 9:00 PM | Five Hole Society |

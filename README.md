@@ -36,6 +36,14 @@ conventions.
 
 ## What I cut and why
 
+- **Changing the team's time zone doesn't move existing games.** Games are
+  stored as UTC instants, so after a change they keep their instant and show a
+  shifted wall-clock time. A captain sets the zone once, before the schedule.
+- **Phone numbers without a `+` are taken as North American.** The league is
+  local; a teammate abroad can be entered in full E.164 (`+44…`).
+- **No editing a saved teammate or game**, only remove and re-add (as
+  `docs/ux.md` already calls for), so `TeamService` has no `updatePlayer` until something calls it.
+
 ## A note on `docs/`
 
 The `docs/` folder (architecture, coding style, sample data, review prompt) was

@@ -13,11 +13,26 @@ import {
   CLERK_CONFIG_TOKEN,
   loadClerkConfig,
 } from "../integrations/auth/clerkConfig.ts";
+import { GameRepositoryImpl } from "../data-access/repositories/GameRepository/GameRepositoryImpl.ts";
+import { PlayerRepositoryImpl } from "../data-access/repositories/PlayerRepository/PlayerRepositoryImpl.ts";
+import { TeamRepositoryImpl } from "../data-access/repositories/TeamRepository/TeamRepositoryImpl.ts";
+import {
+  GAME_REPOSITORY_TOKEN,
+  PLAYER_REPOSITORY_TOKEN,
+  TEAM_REPOSITORY_TOKEN,
+} from "../data-access/tokens.ts";
 import { AUTH_CLIENT_TOKEN } from "../integrations/tokens.ts";
 import { LOGGER_TOKEN } from "../logging/Logger.ts";
 import { rootLogger } from "../logging/pinoLogger.ts";
+import { CLOCK_TOKEN, systemClock } from "../time/Clock.ts";
 import { AuthServiceImpl } from "./AuthService/AuthServiceImpl.ts";
-import { AUTH_SERVICE_TOKEN } from "./tokens.ts";
+import { GameServiceImpl } from "./GameService/GameServiceImpl.ts";
+import { TeamServiceImpl } from "./TeamService/TeamServiceImpl.ts";
+import {
+  AUTH_SERVICE_TOKEN,
+  GAME_SERVICE_TOKEN,
+  TEAM_SERVICE_TOKEN,
+} from "./tokens.ts";
 
 // The composition root. A child container keeps these bindings out of
 // tsyringe's global one, so tests that build their own instances stay isolated.
@@ -34,10 +49,17 @@ container.register(CLERK_CONFIG_TOKEN, {
   useFactory: instanceCachingFactory(() => loadClerkConfig()),
 });
 container.register(LOGGER_TOKEN, { useValue: rootLogger });
+container.register(CLOCK_TOKEN, { useValue: systemClock });
 
 container.registerSingleton(AUTH_CLIENT_TOKEN, ClerkClient);
 
+container.registerSingleton(TEAM_REPOSITORY_TOKEN, TeamRepositoryImpl);
+container.registerSingleton(PLAYER_REPOSITORY_TOKEN, PlayerRepositoryImpl);
+container.registerSingleton(GAME_REPOSITORY_TOKEN, GameRepositoryImpl);
+
 container.registerSingleton(AUTH_SERVICE_TOKEN, AuthServiceImpl);
+container.registerSingleton(TEAM_SERVICE_TOKEN, TeamServiceImpl);
+container.registerSingleton(GAME_SERVICE_TOKEN, GameServiceImpl);
 
 export { container };
 export * from "./tokens.ts";

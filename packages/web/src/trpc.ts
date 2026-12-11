@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import type { inferRouterOutputs } from "@trpc/server";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@deep-bench/api";
 
@@ -36,3 +37,10 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
   client: trpcClient,
   queryClient,
 });
+
+// The API's view types, inferred so the screens can't drift from the routers.
+type RouterOutputs = inferRouterOutputs<AppRouter>;
+export type Team = NonNullable<RouterOutputs["team"]["current"]>;
+export type Player = RouterOutputs["team"]["roster"]["players"][number];
+export type Position = Player["position"];
+export type Game = RouterOutputs["games"]["list"]["games"][number];
