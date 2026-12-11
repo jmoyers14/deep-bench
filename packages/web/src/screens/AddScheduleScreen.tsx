@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Plus, X } from "lucide-react";
+import { ArrowRight, ClipboardPaste, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { SetupPage } from "../components/Layout.tsx";
+import { ScheduleImportPanel } from "../components/ScheduleImportPanel.tsx";
 import {
   DEFAULT_GAME_SLOT,
   formatGameDate,
@@ -31,7 +32,7 @@ export const AddScheduleScreen = () => {
       lead="The games teammates will text about."
     >
       <ErrorLine message={error?.message ?? schedule.error?.message} />
-      {team && <GamesCard timeZone={team.timeZone} />}
+      {team && <GamesCard teamName={team.name} timeZone={team.timeZone} />}
       <div className="flex justify-between">
         <Button onClick={() => navigate({ to: "/team" })}>Back</Button>
         <Button
@@ -47,7 +48,13 @@ export const AddScheduleScreen = () => {
   );
 };
 
-const GamesCard = ({ timeZone }: { timeZone: string }) => {
+const GamesCard = ({
+  teamName,
+  timeZone,
+}: {
+  teamName: string;
+  timeZone: string;
+}) => {
   const schedule = useQuery(trpc.games.list.queryOptions());
   const loadSample = useMutation(
     trpc.games.loadSample.mutationOptions({ onSuccess: invalidateSetup }),
@@ -56,6 +63,7 @@ const GamesCard = ({ timeZone }: { timeZone: string }) => {
     trpc.games.remove.mutationOptions({ onSuccess: invalidateSetup }),
   );
   const [isDrafting, setIsDrafting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const games = schedule.data?.games ?? [];
   const isSampleLoaded = schedule.data?.isSampleLoaded ?? false;
 
@@ -75,6 +83,14 @@ const GamesCard = ({ timeZone }: { timeZone: string }) => {
           </Button>
           <Button
             size="sm"
+            disabled={isImporting}
+            onClick={() => setIsImporting(true)}
+          >
+            <ClipboardPaste size={16} aria-hidden />
+            Import schedule
+          </Button>
+          <Button
+            size="sm"
             disabled={isDrafting}
             onClick={() => setIsDrafting(true)}
           >
@@ -84,12 +100,15 @@ const GamesCard = ({ timeZone }: { timeZone: string }) => {
         </div>
       </div>
       <ErrorLine message={loadSample.error?.message ?? remove.error?.message} />
-      {games.length === 0 && !isDrafting && schedule.isSuccess && (
-        <EmptyState
-          title="No games yet"
-          detail="Add your first game, or load the sample schedule."
-        />
-      )}
+      {games.length === 0 &&
+        !isDrafting &&
+        !isImporting &&
+        schedule.isSuccess && (
+          <EmptyState
+            title="No games yet"
+            detail="Add your first game, or load the sample schedule."
+          />
+        )}
       {games.length > 0 && (
         <ul>
           {games.map((game) => (
@@ -117,6 +136,12 @@ const GamesCard = ({ timeZone }: { timeZone: string }) => {
             </li>
           ))}
         </ul>
+      )}
+      {isImporting && (
+        <ScheduleImportPanel
+          teamName={teamName}
+          onClose={() => setIsImporting(false)}
+        />
       )}
       {isDrafting && <GameDraft onClose={() => setIsDrafting(false)} />}
     </Card>

@@ -54,3 +54,20 @@ export const formatGameTime = (startsAt: string, timeZone: string): string =>
 /** A count with its noun, singular for one: "1 player", "8 games". */
 export const countOf = (count: number, noun: string): string =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** "2027-01-04" → "Mon, Jan 4, 2027". A calendar date has no zone, so read it as UTC. */
+export const formatCalendarDate = (date: string): string =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+/** "19:10" → "7:10 PM". */
+export const formatWallTime = (time: string): string => {
+  const [hour, minute] = time.split(":").map(Number);
+  const half = hour < 12 ? "AM" : "PM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${half}`;
+};
