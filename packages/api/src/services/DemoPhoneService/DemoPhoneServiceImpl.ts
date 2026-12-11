@@ -47,7 +47,7 @@ const UNKNOWN_NUMBER = "+17605550199";
 const MAX_BODY_LENGTH = 480;
 
 const pause = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+  new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 @injectable()
 export class DemoPhoneServiceImpl implements DemoPhoneService {
