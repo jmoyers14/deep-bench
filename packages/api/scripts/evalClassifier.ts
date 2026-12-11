@@ -1,5 +1,5 @@
 /**
- * The classifier's eval: sends the 14 replay messages from
+ * The classifier's eval: sends the replay messages from
  * docs/sample-data.md through the real pipeline (real AnthropicClient, fake
  * repositories) for a freshly seeded sample team, and prints expected vs
  * actual per message, then the accuracy. Saves nothing.
