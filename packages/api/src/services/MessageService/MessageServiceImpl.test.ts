@@ -526,8 +526,11 @@ describe("MessageService.resolve", () => {
     const { messageService, team, averman, games, statusOf, messageId } =
       await reviewSetUp();
 
-    await messageService.resolve(team.id, messageId, "in");
+    const result = await messageService.resolve(team.id, messageId, {
+      decision: "in",
+    });
 
+    expect(result).toEqual({ isApplied: true });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({
       status: "in",
       source: "sms",
@@ -536,17 +539,50 @@ describe("MessageService.resolve", () => {
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
 
+  test("'in' applies to the game the captain chooses instead of the message's default", async () => {
+    const { messageService, team, averman, games, statusOf, messageId } =
+      await reviewSetUp();
+
+    await messageService.resolve(team.id, messageId, {
+      decision: "in",
+      gameId: games[1].id,
+    });
+
+    expect(statusOf(averman.id, games[0].id)).toBeUndefined();
+    expect(statusOf(averman.id, games[1].id)).toMatchObject({
+      status: "in",
+      messageId,
+    });
+  });
+
+  test("a chosen game from another team is not found, and the message stays in review", async () => {
+    const { messageService, team, messageId, repositories } =
+      await reviewSetUp();
+    const otherGame = await repositories.gameRepository.create(
+      "64b0000000000000000000bb",
+      { startsAt: new Date("2026-12-16T04:00:00Z"), opponent: "X", rink: "" },
+    );
+
+    const result = messageService.resolve(team.id, messageId, {
+      decision: "in",
+      gameId: otherGame.id,
+    });
+
+    await expect(result).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await messageService.listReviewQueue(team.id)).toHaveLength(1);
+  });
+
   test("'dismiss' clears it without changing availability", async () => {
     const { messageService, team, messageId, repositories } =
       await reviewSetUp();
 
-    await messageService.resolve(team.id, messageId, "dismiss");
+    await messageService.resolve(team.id, messageId, { decision: "dismiss" });
 
     expect(repositories.availabilityRepository.availabilities).toEqual([]);
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
 
-  test("approving an older message doesn't override a newer text", async () => {
+  test("approving an older message doesn't override a newer text, and says so", async () => {
     const {
       messageService,
       team,
@@ -562,8 +598,11 @@ describe("MessageService.resolve", () => {
     replyWith(reading({ status: "out" }));
     await messageService.receive(signedDelivery(AVERMAN, "out"));
 
-    await messageService.resolve(team.id, messageId, "in");
+    const result = await messageService.resolve(team.id, messageId, {
+      decision: "in",
+    });
 
+    expect(result).toEqual({ isApplied: false });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({ status: "out" });
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
@@ -574,10 +613,10 @@ describe("MessageService.resolve", () => {
     await messageService.receive(signedDelivery(UNKNOWN_NUMBER, "hey"));
     const { id } = storedMessages()[0];
 
-    const applying = messageService.resolve(team.id, id, "in");
+    const applying = messageService.resolve(team.id, id, { decision: "in" });
 
     await expect(applying).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await messageService.resolve(team.id, id, "dismiss");
+    await messageService.resolve(team.id, id, { decision: "dismiss" });
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
 
@@ -586,11 +625,9 @@ describe("MessageService.resolve", () => {
       await setUp();
     await messageService.receive(signedDelivery(AVERMAN, "lol"));
 
-    const result = messageService.resolve(
-      team.id,
-      storedMessages()[0].id,
-      "dismiss",
-    );
+    const result = messageService.resolve(team.id, storedMessages()[0].id, {
+      decision: "dismiss",
+    });
 
     await expect(result).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
@@ -614,6 +651,25 @@ describe("MessageService: team scoping", () => {
     });
     return { ...context, teamB, playerB };
   };
+
+  test("the same provider message id is stored separately for each team", async () => {
+    const { messageService, signedDelivery, teamB, storedMessages } =
+      await twoTeams();
+
+    await messageService.receive(
+      signedDelivery(AVERMAN, "in", { messageSid: "SM-shared" }),
+    );
+    await messageService.receive(
+      signedDelivery("+17605550150", "in", {
+        messageSid: "SM-shared",
+        teamId: teamB.id,
+        secret: "secret-b",
+      }),
+    );
+
+    expect(storedMessages().map((message) => message.teamId)).toHaveLength(2);
+    expect(storedMessages()[1].teamId).toBe(teamB.id);
+  });
 
   test("a delivery signed with another team's secret is rejected", async () => {
     const { messageService, signedDelivery, storedMessages } = await twoTeams();
@@ -645,11 +701,9 @@ describe("MessageService: team scoping", () => {
     await messageService.receive(signedDelivery(UNKNOWN_NUMBER, "hey"));
 
     const queueB = await messageService.listReviewQueue(teamB.id);
-    const resolving = messageService.resolve(
-      teamB.id,
-      storedMessages()[0].id,
-      "dismiss",
-    );
+    const resolving = messageService.resolve(teamB.id, storedMessages()[0].id, {
+      decision: "dismiss",
+    });
 
     expect(queueB).toEqual([]);
     await expect(resolving).rejects.toMatchObject({ code: "NOT_FOUND" });

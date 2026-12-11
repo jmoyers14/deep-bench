@@ -35,8 +35,8 @@ import { AVAILABILITY_SERVICE_TOKEN } from "../tokens.ts";
 import { isValidWebhookSignature } from "../webhookSignature.ts";
 import type {
   MessageService,
-  ReviewDecision,
   ReviewItem,
+  ReviewResolution,
   SmsDelivery,
 } from "./MessageService.ts";
 
@@ -115,8 +115,8 @@ export class MessageServiceImpl implements MessageService {
   async resolve(
     teamId: string,
     messageId: string,
-    decision: ReviewDecision,
-  ): Promise<void> {
+    { decision, gameId }: ReviewResolution,
+  ): Promise<{ isApplied: boolean }> {
     const message = await this.messageRepository.findById(teamId, messageId);
     if (!message) {
       throw new ServiceError("NOT_FOUND", "Message not found.");
@@ -128,14 +128,15 @@ export class MessageServiceImpl implements MessageService {
       );
     }
     if (message.resolvedAt) {
-      return;
+      return { isApplied: false }; // already handled, e.g. a double click
     }
-    if (decision !== "dismiss") {
-      await this.applyReviewDecision(message, decision);
-    }
+    const isApplied =
+      decision !== "dismiss" &&
+      (await this.applyReviewDecision(message, decision, gameId));
     await this.messageRepository.update(teamId, messageId, {
       resolvedAt: this.clock.now(),
     });
+    return { isApplied };
   }
 
   // Runs before any other work: nothing is parsed, stored or read for a
@@ -323,15 +324,22 @@ export class MessageServiceImpl implements MessageService {
   private async applyReviewDecision(
     message: Message,
     status: "in" | "out",
-  ): Promise<void> {
-    if (!message.playerId || !message.gameId) {
+    chosenGameId: string | undefined,
+  ): Promise<boolean> {
+    const gameId = chosenGameId ?? message.gameId;
+    if (!message.playerId) {
       throw new ServiceError(
         "BAD_REQUEST",
-        "This message has no player and game to apply. Dismiss it and set availability on the game.",
+        "This number isn't on the roster. Dismiss it and add the teammate first.",
       );
     }
-    await this.availabilityService.set(message.teamId, {
-      gameId: message.gameId,
+    if (!gameId) {
+      throw new ServiceError("BAD_REQUEST", "Choose the game to apply it to.");
+    }
+    // set() checks the game is this team's, so a chosen id can't reach
+    // another team's schedule.
+    return this.availabilityService.set(message.teamId, {
+      gameId,
       playerId: message.playerId,
       status,
       source: "sms",

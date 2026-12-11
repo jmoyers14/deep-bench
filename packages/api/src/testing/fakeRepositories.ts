@@ -159,10 +159,12 @@ export class FakeMessageRepository implements MessageRepository {
   readonly messages: Message[] = [];
 
   async createOnce(teamId: string, record: MessageRecord) {
-    // Unique across all teams, like the Mongo index on providerMessageId.
+    // Unique per team, like the Mongo index on (teamId, providerMessageId).
     if (
       this.messages.some(
-        (message) => message.providerMessageId === record.providerMessageId,
+        (message) =>
+          message.teamId === teamId &&
+          message.providerMessageId === record.providerMessageId,
       )
     ) {
       return null;

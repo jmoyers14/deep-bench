@@ -24,10 +24,15 @@ export const handleSmsWebhook = async (
   messageService: MessageService,
   log: Logger,
 ): Promise<Response> => {
+  // The header lets an honest oversized request stop early; a chunked one
+  // carries no length, so the body is measured too.
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
     return new Response("Payload too large", { status: 413 });
   }
   const rawBody = await req.text();
+  if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES) {
+    return new Response("Payload too large", { status: 413 });
+  }
   try {
     await messageService.receive({
       teamId,

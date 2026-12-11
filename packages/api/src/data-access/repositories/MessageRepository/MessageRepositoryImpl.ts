@@ -66,7 +66,7 @@ export class MessageRepositoryImpl implements MessageRepository {
         .catch(rethrowDuplicateKey);
       return toMessage(doc.toObject() as MessageDoc);
     } catch (error) {
-      // The provider's id is unique: a second delivery of the same text.
+      // The provider's id is unique per team: a second delivery of the same text.
       if (error instanceof DuplicateKeyError) {
         return null;
       }

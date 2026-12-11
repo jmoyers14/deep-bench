@@ -20,13 +20,11 @@ export const messagesRouter = router({
       z.object({
         messageId: objectId(),
         decision: z.enum(["in", "out", "dismiss"]),
+        /** Defaults to the game the message was resolved to. */
+        gameId: objectId().optional(),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.services.messageService.resolve(
-        ctx.teamId,
-        input.messageId,
-        input.decision,
-      ),
+    .mutation(({ ctx, input: { messageId, ...resolution } }) =>
+      ctx.services.messageService.resolve(ctx.teamId, messageId, resolution),
     ),
 });

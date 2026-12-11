@@ -140,7 +140,7 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
 | `Player` | `teamId`, `name`, `nicknames[]`, `phone` (E.164), `position` (`F`/`D`/`G`) | Unique `(teamId, phone)` |
 | `Game` | `teamId`, `startsAt` (UTC), `rink`, `opponent` | Unique `(teamId, startsAt)` |
 | `Availability` | `teamId`, `gameId`, `playerId`, `status`, `source` (`manual`/`sms`/`mcp`), `messageId?`, `setAt` | Unique `(gameId, playerId)`; no row = `no_response`. `setAt` is when the status was said (a text's `receivedAt`, else now); every write is conditional on it |
-| `Message` | `teamId`, `playerId?`, `gameId?` (the game code resolved it to), `from`, `body`, `receivedAt`, `providerMessageId`, `classification?`, `outcome` (`applied`/`review`/`ignored`), `resolvedAt?` | Unique `providerMessageId` |
+| `Message` | `teamId`, `playerId?`, `gameId?` (the game code resolved it to), `from`, `body`, `receivedAt`, `providerMessageId`, `classification?`, `outcome` (`applied`/`review`/`ignored`), `resolvedAt?` | Unique `(teamId, providerMessageId)` |
 
 `classification` holds the model's output plus `model`, `inputTokens`,
 `outputTokens` and `latencyMs`, so cost and latency are visible per message.
@@ -151,7 +151,7 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
    (`From`, `To`, `Body`, `MessageSid`). Verify `X-DeepBench-Signature`:
    HMAC-SHA256 of the raw body with the team's `webhookSecret`, compared in
    constant time. Bad signature → 401.
-2. **Dedupe.** Insert the `Message` keyed on `providerMessageId`; a duplicate
+2. **Dedupe.** Insert the `Message` keyed on `(teamId, providerMessageId)`; a duplicate
    delivery returns 200 and does nothing else. The message is stored with
    outcome `review` and only moved once decided, so a failure partway leaves
    it in front of the captain.
