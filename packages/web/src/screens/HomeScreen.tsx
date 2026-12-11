@@ -32,5 +32,11 @@ export const HomeScreen = () => {
   if (schedule.data.games.length === 0) {
     return <Navigate to="/team" />;
   }
-  return <GameDayScreen team={team.data} games={schedule.data.games} />;
+  return (
+    <GameDayScreen
+      team={team.data}
+      games={schedule.data.games}
+      isScheduleSampleLoaded={schedule.data.isSampleLoaded}
+    />
+  );
 };

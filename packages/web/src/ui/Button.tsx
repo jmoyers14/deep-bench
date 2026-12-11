@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "md" | "sm";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
@@ -9,6 +9,8 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   secondary:
     "border border-gray-300 bg-card text-heading hover:bg-gray-100 disabled:text-muted disabled:hover:bg-card",
   ghost: "text-heading hover:bg-gray-100",
+  danger:
+    "bg-danger-fill text-white hover:bg-red-700 disabled:bg-gray-300 disabled:text-body",
 };
 
 const SIZE_CLASSES: Record<Size, string> = {

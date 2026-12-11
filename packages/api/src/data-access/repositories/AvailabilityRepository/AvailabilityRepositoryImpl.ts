@@ -1,10 +1,35 @@
 import { injectable } from "tsyringe";
 import { DuplicateKeyError, rethrowDuplicateKey } from "../../errors.ts";
 import { AvailabilityModel } from "../../models/Availability.ts";
+import type { Types } from "mongoose";
+import { toId } from "../../ids.ts";
 import type {
+  Availability,
   AvailabilityRecord,
   AvailabilityRepository,
 } from "./AvailabilityRepository.ts";
+
+type AvailabilityDoc = Omit<
+  Availability,
+  "id" | "teamId" | "gameId" | "playerId" | "messageId"
+> & {
+  _id: Types.ObjectId;
+  teamId: Types.ObjectId;
+  gameId: Types.ObjectId;
+  playerId: Types.ObjectId;
+  messageId: Types.ObjectId | null;
+};
+
+const toAvailability = (doc: AvailabilityDoc): Availability => ({
+  id: toId(doc._id),
+  teamId: toId(doc.teamId),
+  gameId: toId(doc.gameId),
+  playerId: toId(doc.playerId),
+  status: doc.status,
+  source: doc.source,
+  messageId: doc.messageId ? toId(doc.messageId) : null,
+  setAt: doc.setAt,
+});
 
 @injectable()
 export class AvailabilityRepositoryImpl implements AvailabilityRepository {
@@ -32,6 +57,17 @@ export class AvailabilityRepositoryImpl implements AvailabilityRepository {
       }
       throw error;
     }
+  }
+
+  async listForTeam(teamId: string): Promise<Availability[]> {
+    const docs = await AvailabilityModel.find({
+      teamId,
+    }).lean<AvailabilityDoc[]>();
+    return docs.map(toAvailability);
+  }
+
+  async removeAllForTeam(teamId: string): Promise<void> {
+    await AvailabilityModel.deleteMany({ teamId });
   }
 
   async clearUnlessNewer(

@@ -127,4 +127,15 @@ export class MessageRepositoryImpl implements MessageRepository {
       .lean<MessageDoc[]>();
     return docs.map(toMessage);
   }
+
+  async listForTeam(teamId: string): Promise<Message[]> {
+    const docs = await MessageModel.find({ teamId })
+      .sort({ receivedAt: 1 })
+      .lean<MessageDoc[]>();
+    return docs.map(toMessage);
+  }
+
+  async removeAllForTeam(teamId: string): Promise<void> {
+    await MessageModel.deleteMany({ teamId });
+  }
 }

@@ -22,6 +22,8 @@ Both packages read the root `.env`. Other root scripts: `bun run typecheck`,
 - `GET http://localhost:3000/health` → `ok`
 - tRPC is mounted at `http://localhost:3000/trpc`
 - Web app: `http://localhost:5173`
+- The demo phone posts to the API's own webhook at `API_URL` (default
+  `http://localhost:$PORT`); set it to the public origin when deployed.
 
 ## Layout
 
@@ -43,6 +45,20 @@ conventions.
   local; a teammate abroad can be entered in full E.164 (`+44…`).
 - **No editing a saved teammate or game**, only remove and re-add (as
   `docs/ux.md` already calls for), so `TeamService` has no `updatePlayer` until something calls it.
+- **The LLM schedule import** (paste a league schedule, the model reads it into
+  games) was built and tested, then cut for time (PR #6, closed) to focus on
+  the three core steps: team, schedule, game day. "Load sample schedule" and
+  Add a game cover setup.
+- **The MCP server.** Clerk OAuth is configured and the design is in
+  `docs/architecture.md` (§ MCP), but the tools aren't built, to finish the
+  three core steps first. The services it would call (`fetchDashboard`,
+  `listReviewQueue`, `availabilityService.set`) are the ones the app uses.
+- **"Two games in one text" reads as Hedged in Needs review.** The
+  classification holds one game per message, so code can't tell that case
+  from any other ambiguous text; both go to review either way.
+- **Play Monday's group chat opens the next game**, not the sample's Monday
+  game specifically. They differ only when a hand-added game is sooner, and
+  then the replay's "no game named" texts default to that game anyway.
 
 - **The pipeline runs inline in the webhook request**, not from a queue. The
   message is stored (in review) before the model call, so nothing is lost if

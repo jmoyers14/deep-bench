@@ -8,70 +8,70 @@
 
 @theme {
   --color-*: initial;
-  --color-white: #FFFFFF;
+  --color-white: #ffffff;
   --color-black: #000000;
   --color-transparent: transparent;
   --color-current: currentColor;
 
   /* primary: Home Navy (white text passes on 500 at 6.3:1) */
-  --color-primary-50: #F2F5FD;
-  --color-primary-100: #E5EBFB;
-  --color-primary-200: #C2D1F5;
-  --color-primary-300: #90ABEA;
-  --color-primary-400: #577FDB;
-  --color-primary-500: #2D5AC3;
-  --color-primary-600: #234AA4;
-  --color-primary-700: #1A3A84;
-  --color-primary-800: #122B63;
-  --color-primary-900: #0C1D45;
+  --color-primary-50: #f2f5fd;
+  --color-primary-100: #e5ebfb;
+  --color-primary-200: #c2d1f5;
+  --color-primary-300: #90abea;
+  --color-primary-400: #577fdb;
+  --color-primary-500: #2d5ac3;
+  --color-primary-600: #234aa4;
+  --color-primary-700: #1a3a84;
+  --color-primary-800: #122b63;
+  --color-primary-900: #0c1d45;
 
   /* gray: tinted with the primary hue */
-  --color-gray-50: #F9FAFA;
-  --color-gray-100: #F1F2F3;
-  --color-gray-200: #E0E2E6;
-  --color-gray-300: #C7CAD1;
-  --color-gray-400: #9BA0AC;
-  --color-gray-500: #6F7686;
-  --color-gray-600: #545C6E;
-  --color-gray-700: #3E4451;
-  --color-gray-800: #2A2E37;
-  --color-gray-900: #1B1D23;
+  --color-gray-50: #f9fafa;
+  --color-gray-100: #f1f2f3;
+  --color-gray-200: #e0e2e6;
+  --color-gray-300: #c7cad1;
+  --color-gray-400: #9ba0ac;
+  --color-gray-500: #6f7686;
+  --color-gray-600: #545c6e;
+  --color-gray-700: #3e4451;
+  --color-gray-800: #2a2e37;
+  --color-gray-900: #1b1d23;
 
   /* green: success / ready */
-  --color-green-50: #F1FEF7;
-  --color-green-100: #E3FCF0;
-  --color-green-200: #BFF7DB;
-  --color-green-300: #8AEFBD;
-  --color-green-400: #4FE399;
-  --color-green-500: #23CD78;
-  --color-green-600: #1BAC63;
-  --color-green-700: #148A4F;
-  --color-green-800: #0E683B;
+  --color-green-50: #f1fef7;
+  --color-green-100: #e3fcf0;
+  --color-green-200: #bff7db;
+  --color-green-300: #8aefbd;
+  --color-green-400: #4fe399;
+  --color-green-500: #23cd78;
+  --color-green-600: #1bac63;
+  --color-green-700: #148a4f;
+  --color-green-800: #0e683b;
   --color-green-900: #094929;
 
   /* amber: warning / needs review / no reply */
-  --color-amber-50: #FFF9F0;
-  --color-amber-100: #FFF4E0;
-  --color-amber-200: #FFE5B8;
-  --color-amber-300: #FECE7C;
-  --color-amber-400: #F9B339;
-  --color-amber-500: #E79509;
-  --color-amber-600: #C27D05;
-  --color-amber-700: #9B6303;
-  --color-amber-800: #744A01;
+  --color-amber-50: #fff9f0;
+  --color-amber-100: #fff4e0;
+  --color-amber-200: #ffe5b8;
+  --color-amber-300: #fece7c;
+  --color-amber-400: #f9b339;
+  --color-amber-500: #e79509;
+  --color-amber-600: #c27d05;
+  --color-amber-700: #9b6303;
+  --color-amber-800: #744a01;
   --color-amber-900: #523400;
 
   /* red: danger / short-handed / no goalie */
-  --color-red-50: #FEF1F1;
-  --color-red-100: #FDE4E2;
-  --color-red-200: #FAC0BC;
-  --color-red-300: #F48D85;
-  --color-red-400: #EB5247;
-  --color-red-500: #D6261A;
-  --color-red-600: #B41E13;
-  --color-red-700: #90160E;
-  --color-red-800: #6C1009;
-  --color-red-900: #4C0A06;
+  --color-red-50: #fef1f1;
+  --color-red-100: #fde4e2;
+  --color-red-200: #fac0bc;
+  --color-red-300: #f48d85;
+  --color-red-400: #eb5247;
+  --color-red-500: #d6261a;
+  --color-red-600: #b41e13;
+  --color-red-700: #90160e;
+  --color-red-800: #6c1009;
+  --color-red-900: #4c0a06;
 
   /* Semantic colors: prefer these in components */
   --color-app: var(--color-gray-50);
