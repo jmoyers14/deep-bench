@@ -14,7 +14,8 @@
     "lint:fix": "bunx @biomejs/biome@2.5.1 lint --write --unsafe .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "bun run --cwd packages/api test && bun run --cwd packages/web test"
+    "test": "bun run --cwd packages/api test && bun run --cwd packages/web test",
+    "eval:classifier": "bun run --cwd packages/api eval:classifier"
   },
   "devDependencies": {
     "prettier": "3.10.2",
