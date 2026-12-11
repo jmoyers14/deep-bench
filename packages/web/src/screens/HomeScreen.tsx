@@ -1,30 +1,36 @@
-import { UserButton } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 import { trpc } from "../trpc.ts";
+import { ErrorLine } from "../ui/Card.tsx";
+import { GameDayScreen } from "./GameDayScreen.tsx";
 
+/** A captain with a team and games lands on game day; everyone else starts setup. */
 export const HomeScreen = () => {
-  const me = useQuery(trpc.auth.me.queryOptions());
+  const team = useQuery(trpc.team.current.queryOptions());
+  const schedule = useQuery({
+    ...trpc.games.list.queryOptions(),
+    enabled: Boolean(team.data),
+  });
 
-  return (
-    <main className="mx-auto max-w-2xl p-6">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="display-title text-3xl">Deep Bench</h1>
-        <UserButton />
-      </header>
-      {me.isPending && <p className="text-muted">Loading…</p>}
-      {me.isError && (
-        <p className="text-short-ink">
-          Couldn't reach the API: {me.error.message}
-        </p>
-      )}
-      {me.data && (
-        <p>
-          Signed in as{" "}
-          <code className="rounded border border-line bg-card px-1.5 py-0.5 text-heading">
-            {me.data.userId}
-          </code>
-        </p>
-      )}
-    </main>
-  );
+  const error = team.error ?? schedule.error;
+  if (error) {
+    return (
+      <main className="mx-auto max-w-2xl p-6">
+        <ErrorLine message={`Couldn't reach the API: ${error.message}`} />
+      </main>
+    );
+  }
+  if (team.isPending) {
+    return <p className="p-6 text-muted">Loading…</p>;
+  }
+  if (!team.data) {
+    return <Navigate to="/team" />;
+  }
+  if (!schedule.data) {
+    return <p className="p-6 text-muted">Loading…</p>;
+  }
+  if (schedule.data.games.length === 0) {
+    return <Navigate to="/team" />;
+  }
+  return <GameDayScreen team={team.data} games={schedule.data.games} />;
 };
