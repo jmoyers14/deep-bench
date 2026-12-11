@@ -32,6 +32,7 @@ import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { calendarDateIn, instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
+import { upcomingGamesVs } from "../opponentGames.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type {
   Dashboard,
@@ -137,7 +138,8 @@ export class GameServiceImpl implements GameService {
         this.messageRepository.listUnresolvedReview(teamId),
       ],
     );
-    const cutoff = this.clock.now().getTime() - GAME_DAY_GRACE_MS;
+    const now = this.clock.now();
+    const cutoff = now.getTime() - GAME_DAY_GRACE_MS;
     const gameDay = schedule.filter((game) => game.startsAt.getTime() > cutoff);
     const repliesByGame = this.groupRepliesByGame(
       gameDay,
@@ -158,11 +160,13 @@ export class GameServiceImpl implements GameService {
       };
     });
     const reviewItems = reviewMessages.map((message) =>
-      this.buildReviewItem(
-        message,
+      this.buildReviewItem(message, {
         players,
-        this.suggestedGameFor(message, gameDay),
-      ),
+        suggestedGameId: this.suggestedGameFor(message, gameDay),
+        opponentGameCount: message.opponent
+          ? upcomingGamesVs(schedule, message.opponent, now).length
+          : 0,
+      }),
     );
     return { reviewItems, games };
   }
@@ -303,8 +307,15 @@ export class GameServiceImpl implements GameService {
 
   private buildReviewItem(
     message: Message,
-    players: Player[],
-    suggestedGameId: string | null,
+    {
+      players,
+      suggestedGameId,
+      opponentGameCount,
+    }: {
+      players: Player[];
+      suggestedGameId: string | null;
+      opponentGameCount: number;
+    },
   ): ReviewItem {
     const sender = players.find((player) => player.id === message.playerId);
     return {
@@ -315,6 +326,8 @@ export class GameServiceImpl implements GameService {
       from: message.from,
       body: message.body,
       reason: reviewReasonFor(message),
+      opponent: message.opponent,
+      opponentGameCount,
       receivedAt: message.receivedAt,
     };
   }

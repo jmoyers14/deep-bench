@@ -7,7 +7,13 @@ export const UNKNOWN_SENDER = "unknown";
 /** What the app did with a text: the tag under its bubble. */
 export type ThreadTag =
   | { outcome: "applied"; status: ReadStatus | null; opponent: string | null }
-  | { outcome: "review"; reason: ReviewReason; isResolved: boolean }
+  | {
+      outcome: "review";
+      reason: ReviewReason;
+      /** The team an opponent_out text named, for "Out vs Sin Bin". */
+      opponent: string | null;
+      isResolved: boolean;
+    }
   | { outcome: "ignored" };
 
 export interface ThreadMessage {

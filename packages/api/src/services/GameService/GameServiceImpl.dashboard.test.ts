@@ -422,6 +422,42 @@ describe("GameService.fetchDashboard: needs review", () => {
     ]);
   });
 
+  test("an out-vs-opponent text says which team and how many games are left against it", async () => {
+    const arranged = await teamWith(["D"]);
+    const [portman] = arranged.players;
+    const opponentOut = {
+      ...clearReading,
+      intent: "opponent_out" as const,
+      status: null,
+    };
+    await storeMessage(arranged, {
+      playerId: portman.id,
+      opponent: "Sin Bin",
+      classification: { ...opponentOut, opponent: "Sin Bin" },
+    });
+    await storeMessage(arranged, {
+      playerId: portman.id,
+      classification: opponentOut,
+    });
+
+    const { reviewItems } = await dashboardOf(arranged);
+
+    // The sample schedule plays Sin Bin twice (games 2 and 7).
+    expect(reviewItems).toEqual([
+      expect.objectContaining({
+        reason: "opponent_out",
+        opponent: "Sin Bin",
+        opponentGameCount: 2,
+        suggestedGameId: arranged.games[0].id,
+      }),
+      expect.objectContaining({
+        reason: "unknown_opponent",
+        opponent: null,
+        opponentGameCount: 0,
+      }),
+    ]);
+  });
+
   test("a resolved message leaves the list", async () => {
     const arranged = await teamWith(["G"]);
     await storeMessage(arranged, { resolvedAt: NOW });
