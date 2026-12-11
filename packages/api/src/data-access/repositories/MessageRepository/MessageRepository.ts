@@ -22,6 +22,11 @@ export interface Message {
   teamId: string;
   /** Null when the number isn't on the roster. */
   playerId: string | null;
+  /**
+   * The game code resolved the message to: the one the model named, else the
+   * next game within 7 days. Null for an unknown sender or when neither exists.
+   */
+  gameId: string | null;
   from: string;
   body: string;
   receivedAt: Date;
@@ -36,7 +41,10 @@ export interface Message {
 export type MessageRecord = Omit<Message, "id" | "teamId">;
 
 export type MessageChanges = Partial<
-  Pick<Message, "playerId" | "classification" | "outcome" | "resolvedAt">
+  Pick<
+    Message,
+    "playerId" | "gameId" | "classification" | "outcome" | "resolvedAt"
+  >
 >;
 
 /** Persistence for inbound texts. Every method takes `teamId` first and filters by it. */

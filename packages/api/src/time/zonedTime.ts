@@ -110,3 +110,23 @@ export const instantAt = (
   const offset = offsetMinutesAt(new Date(firstGuess), timeZone);
   return new Date(wallAsUtc.getTime() - offset * MS_PER_MINUTE);
 };
+
+const readableFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** "Mon, Dec 14, 2026 at 8:05 PM": an instant as a person reads it on that zone's clock. */
+export const readableDateTimeIn = (instant: Date, timeZone: string): string => {
+  let formatter = readableFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    readableFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(instant);
+};

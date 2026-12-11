@@ -24,4 +24,12 @@ export interface AvailabilityRepository {
    * whether it was written.
    */
   saveUnlessNewer(teamId: string, record: AvailabilityRecord): Promise<boolean>;
+  /**
+   * Deletes the player's status for the game (back to no response) unless the
+   * stored one has a later `setAt`. Returns false only when a newer one was kept.
+   */
+  clearUnlessNewer(
+    teamId: string,
+    key: { gameId: string; playerId: string; setAt: Date },
+  ): Promise<boolean>;
 }

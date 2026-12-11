@@ -30,4 +30,22 @@ export class AvailabilityRepositoryImpl implements AvailabilityRepository {
       throw error;
     }
   }
+
+  async clearUnlessNewer(
+    teamId: string,
+    {
+      gameId,
+      playerId,
+      setAt,
+    }: { gameId: string; playerId: string; setAt: Date },
+  ): Promise<boolean> {
+    await AvailabilityModel.deleteOne({
+      teamId,
+      gameId,
+      playerId,
+      setAt: { $lte: setAt },
+    });
+    const newer = await AvailabilityModel.exists({ teamId, gameId, playerId });
+    return newer === null;
+  }
 }
