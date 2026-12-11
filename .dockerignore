@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+.claude
+.env
+.env.*
+**/.env
+**/.env.*
+*.log
+.DS_Store

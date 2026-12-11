@@ -10,7 +10,10 @@ import type {
   Player,
   PlayerRepository,
 } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
-import type { TeamRepository } from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
+import type {
+  Team,
+  TeamRepository,
+} from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
 import {
   AVAILABILITY_REPOSITORY_TOKEN,
   GAME_REPOSITORY_TOKEN,
@@ -20,12 +23,8 @@ import {
 } from "../../data-access/tokens.ts";
 import type { SmsWebhookClient } from "../../integrations/sms/SmsWebhookClient.ts";
 import { SMS_WEBHOOK_CLIENT_TOKEN } from "../../integrations/tokens.ts";
-import {
-  SAMPLE_GROUP_CHAT,
-  UNKNOWN_SAMPLE_NUMBER,
-} from "../../sample/sampleGroupChat.ts";
+import { GROUP_CHAT } from "../../sample/groupChat.ts";
 import { ServiceError } from "../errors.ts";
-import { fetchTeam } from "../fetchTeam.ts";
 import type { GameService } from "../GameService/GameService.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type { TeamService } from "../TeamService/TeamService.ts";
@@ -43,6 +42,8 @@ import {
 
 /** The number the team texts, shown at the top of the demo phone. */
 const TEAM_LINE = "+17605550100";
+/** "Texting as" a stranger: a number on no roster (docs/ux.md). */
+const UNKNOWN_NUMBER = "+17605550199";
 const MAX_BODY_LENGTH = 480;
 
 const pause = (ms: number) =>
@@ -105,10 +106,10 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
 
   async playGroupChat(teamId: string): Promise<void> {
     await this.ensureSampleLoaded(teamId);
-    for (const [index, text] of SAMPLE_GROUP_CHAT.entries()) {
+    for (const [index, text] of GROUP_CHAT.entries()) {
       const startedAt = Date.now();
       await this.deliver(teamId, text.from, text.body);
-      if (index < SAMPLE_GROUP_CHAT.length - 1) {
+      if (index < GROUP_CHAT.length - 1) {
         // Start to start, so a slow classification doesn't stretch the replay.
         await pause(this.config.replayGapMs - (Date.now() - startedAt));
       }
@@ -143,7 +144,7 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
 
   private async phoneOf(teamId: string, senderId: string): Promise<string> {
     if (senderId === UNKNOWN_SENDER) {
-      return UNKNOWN_SAMPLE_NUMBER;
+      return UNKNOWN_NUMBER;
     }
     const player: Player | null = await this.playerRepository.findById(
       teamId,
@@ -176,7 +177,7 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
 
   /** Signs a Twilio-shaped body with the team's secret and hands it to the webhook. */
   private async deliver(teamId: string, from: string, body: string) {
-    const team = await fetchTeam(this.teamRepository, teamId);
+    const team = await this.fetchTeam(teamId);
     const rawBody = JSON.stringify({
       From: from,
       To: TEAM_LINE,
@@ -187,5 +188,13 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
       rawBody,
       signature: webhookSignatureFor(team.webhookSecret, rawBody),
     });
+  }
+
+  private async fetchTeam(teamId: string): Promise<Team> {
+    const team = await this.teamRepository.findById(teamId);
+    if (!team) {
+      throw new ServiceError("NOT_FOUND", "Team not found.");
+    }
+    return team;
   }
 }

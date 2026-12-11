@@ -17,7 +17,10 @@ import type {
   Player,
   PlayerRepository,
 } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
-import type { TeamRepository } from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
+import type {
+  Team,
+  TeamRepository,
+} from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
 import {
   AVAILABILITY_REPOSITORY_TOKEN,
   GAME_REPOSITORY_TOKEN,
@@ -29,7 +32,6 @@ import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { calendarDateIn, instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
-import { fetchTeam } from "../fetchTeam.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type {
   Evidence,
@@ -91,7 +93,7 @@ export class GameServiceImpl implements GameService {
     if (opponent === "") {
       throw new ServiceError("BAD_REQUEST", "Enter the opponent.");
     }
-    const team = await fetchTeam(this.teamRepository, teamId);
+    const team = await this.fetchTeam(teamId);
     const startsAt = instantAt(draft.date, draft.time, team.timeZone);
     try {
       return await this.gameRepository.create(teamId, {
@@ -293,7 +295,7 @@ export class GameServiceImpl implements GameService {
     teamId: string,
   ): Promise<{ games: Game[]; missingSample: GameRecord[] }> {
     const [team, games] = await Promise.all([
-      fetchTeam(this.teamRepository, teamId),
+      this.fetchTeam(teamId),
       this.gameRepository.list(teamId),
     ]);
     const dayOf = (game: GameRecord) =>
@@ -302,5 +304,13 @@ export class GameServiceImpl implements GameService {
     const sample = buildSampleSchedule(this.clock.now(), team.timeZone);
     const missingSample = sample.filter((game) => !gameDays.has(dayOf(game)));
     return { games, missingSample };
+  }
+
+  private async fetchTeam(teamId: string): Promise<Team> {
+    const team = await this.teamRepository.findById(teamId);
+    if (!team) {
+      throw new ServiceError("NOT_FOUND", "Team not found.");
+    }
+    return team;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SAMPLE_GROUP_CHAT } from "../../sample/sampleGroupChat.ts";
+import { GROUP_CHAT } from "../../sample/groupChat.ts";
 import { buildServices } from "../../testing/buildServices.ts";
 import { FakeLlmClient } from "../../testing/FakeLlmClient.ts";
 import { webhookSignatureFor } from "../webhookSignature.ts";
@@ -152,10 +152,10 @@ describe("DemoPhoneService.playGroupChat", () => {
       const { From, Body } = JSON.parse(rawBody);
       return { from: From, body: Body };
     });
-    expect(sent).toEqual(SAMPLE_GROUP_CHAT);
+    expect(sent).toEqual(GROUP_CHAT.map(({ from, body }) => ({ from, body })));
     const thread = await demoPhoneService.listThread(teamA.id);
     expect(thread.map((message) => message.body)).toEqual(
-      SAMPLE_GROUP_CHAT.map((text) => text.body),
+      GROUP_CHAT.map((text) => text.body),
     );
   });
 
