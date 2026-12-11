@@ -30,18 +30,26 @@ import {
   ANTHROPIC_CONFIG_TOKEN,
   loadAnthropicConfig,
 } from "../integrations/llm/anthropicConfig.ts";
-import { AUTH_CLIENT_TOKEN, LLM_CLIENT_TOKEN } from "../integrations/tokens.ts";
+import { HttpSmsWebhookClient } from "../integrations/sms/HttpSmsWebhookClient.ts";
+import {
+  AUTH_CLIENT_TOKEN,
+  LLM_CLIENT_TOKEN,
+  SMS_WEBHOOK_CLIENT_TOKEN,
+} from "../integrations/tokens.ts";
 import { LOGGER_TOKEN } from "../logging/Logger.ts";
 import { rootLogger } from "../logging/pinoLogger.ts";
 import { CLOCK_TOKEN, systemClock } from "../time/Clock.ts";
 import { AvailabilityServiceImpl } from "./AvailabilityService/AvailabilityServiceImpl.ts";
 import { AuthServiceImpl } from "./AuthService/AuthServiceImpl.ts";
 import { GameServiceImpl } from "./GameService/GameServiceImpl.ts";
+import { DEMO_PHONE_CONFIG_TOKEN } from "./DemoPhoneService/DemoPhoneService.ts";
+import { DemoPhoneServiceImpl } from "./DemoPhoneService/DemoPhoneServiceImpl.ts";
 import { MessageServiceImpl } from "./MessageService/MessageServiceImpl.ts";
 import { TeamServiceImpl } from "./TeamService/TeamServiceImpl.ts";
 import {
   AUTH_SERVICE_TOKEN,
   AVAILABILITY_SERVICE_TOKEN,
+  DEMO_PHONE_SERVICE_TOKEN,
   GAME_SERVICE_TOKEN,
   MESSAGE_SERVICE_TOKEN,
   TEAM_SERVICE_TOKEN,
@@ -66,9 +74,14 @@ container.register(ANTHROPIC_CONFIG_TOKEN, {
 });
 container.register(LOGGER_TOKEN, { useValue: rootLogger });
 container.register(CLOCK_TOKEN, { useValue: systemClock });
+// About a second apart, as docs/ux.md asks, so the dashboard fills in visibly.
+container.register(DEMO_PHONE_CONFIG_TOKEN, {
+  useValue: { replayGapMs: 1_000 },
+});
 
 container.registerSingleton(AUTH_CLIENT_TOKEN, ClerkClient);
 container.registerSingleton(LLM_CLIENT_TOKEN, AnthropicClient);
+container.registerSingleton(SMS_WEBHOOK_CLIENT_TOKEN, HttpSmsWebhookClient);
 
 container.registerSingleton(TEAM_REPOSITORY_TOKEN, TeamRepositoryImpl);
 container.registerSingleton(PLAYER_REPOSITORY_TOKEN, PlayerRepositoryImpl);
@@ -87,6 +100,7 @@ container.registerSingleton(
   AvailabilityServiceImpl,
 );
 container.registerSingleton(MESSAGE_SERVICE_TOKEN, MessageServiceImpl);
+container.registerSingleton(DEMO_PHONE_SERVICE_TOKEN, DemoPhoneServiceImpl);
 
 export { container };
 export * from "./tokens.ts";

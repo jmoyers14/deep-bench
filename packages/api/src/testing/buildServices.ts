@@ -1,11 +1,13 @@
 import type { Services } from "../context.ts";
 import { AvailabilityServiceImpl } from "../services/AvailabilityService/AvailabilityServiceImpl.ts";
+import { DemoPhoneServiceImpl } from "../services/DemoPhoneService/DemoPhoneServiceImpl.ts";
 import { GameServiceImpl } from "../services/GameService/GameServiceImpl.ts";
 import { MessageServiceImpl } from "../services/MessageService/MessageServiceImpl.ts";
 import { TeamServiceImpl } from "../services/TeamService/TeamServiceImpl.ts";
 import type { LlmClient } from "../integrations/llm/LlmClient.ts";
 import type { Clock } from "../time/Clock.ts";
 import { FakeLlmClient } from "./FakeLlmClient.ts";
+import { FakeSmsWebhookClient } from "./FakeSmsWebhookClient.ts";
 import {
   FakeAvailabilityRepository,
   FakeGameRepository,
@@ -19,7 +21,7 @@ const DEFAULT_NOW = new Date("2026-12-10T18:00:00Z");
 
 /**
  * The real services over fake repositories, a fake model and a clock. The
- * repositories and model come back too, so a test can arrange their state and
+ * repositories, model and webhook client come back too, so a test can arrange their state and
  * check what was stored.
  */
 export const buildServices = (
@@ -42,27 +44,44 @@ export const buildServices = (
     playerRepository,
     clock,
   );
-  const services: Services = {
-    teamService: new TeamServiceImpl(teamRepository, playerRepository),
-    gameService: new GameServiceImpl(
-      gameRepository,
-      teamRepository,
-      playerRepository,
-      repositories.availabilityRepository,
-      repositories.messageRepository,
-      clock,
-    ),
+  const teamService = new TeamServiceImpl(teamRepository, playerRepository);
+  const gameService = new GameServiceImpl(
+    gameRepository,
+    teamRepository,
+    playerRepository,
+    repositories.availabilityRepository,
+    repositories.messageRepository,
+    clock,
+  );
+  const messageService = new MessageServiceImpl(
+    teamRepository,
+    playerRepository,
+    gameRepository,
+    repositories.messageRepository,
     availabilityService,
-    messageService: new MessageServiceImpl(
+    llmClient,
+    clock,
+    silentLogger,
+  );
+  const smsWebhookClient = new FakeSmsWebhookClient((delivery) =>
+    messageService.receive(delivery),
+  );
+  const services: Services = {
+    teamService,
+    gameService,
+    availabilityService,
+    messageService,
+    demoPhoneService: new DemoPhoneServiceImpl(
       teamRepository,
       playerRepository,
       gameRepository,
       repositories.messageRepository,
-      availabilityService,
-      llmClient,
-      clock,
-      silentLogger,
+      repositories.availabilityRepository,
+      teamService,
+      gameService,
+      smsWebhookClient,
+      { replayGapMs: 0 },
     ),
   };
-  return { ...services, services, repositories, llmClient };
+  return { ...services, services, repositories, llmClient, smsWebhookClient };
 };

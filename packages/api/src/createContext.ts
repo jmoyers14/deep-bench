@@ -3,11 +3,13 @@ import type { Context } from "./context.ts";
 import { LOGGER_TOKEN, type Logger } from "./logging/Logger.ts";
 import type { AuthService } from "./services/AuthService/AuthService.ts";
 import type { AvailabilityService } from "./services/AvailabilityService/AvailabilityService.ts";
+import type { DemoPhoneService } from "./services/DemoPhoneService/DemoPhoneService.ts";
 import type { GameService } from "./services/GameService/GameService.ts";
 import {
   AUTH_SERVICE_TOKEN,
   AVAILABILITY_SERVICE_TOKEN,
   container,
+  DEMO_PHONE_SERVICE_TOKEN,
   GAME_SERVICE_TOKEN,
   MESSAGE_SERVICE_TOKEN,
   TEAM_SERVICE_TOKEN,
@@ -36,6 +38,9 @@ export const createContext = async ({
       AVAILABILITY_SERVICE_TOKEN,
     ),
     messageService: container.resolve<MessageService>(MESSAGE_SERVICE_TOKEN),
+    demoPhoneService: container.resolve<DemoPhoneService>(
+      DEMO_PHONE_SERVICE_TOKEN,
+    ),
   };
   return { auth, log, services };
 };

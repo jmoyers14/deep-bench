@@ -1,0 +1,227 @@
+import { describe, expect, test } from "bun:test";
+import { SAMPLE_GROUP_CHAT } from "../../sample/sampleGroupChat.ts";
+import { buildServices } from "../../testing/buildServices.ts";
+import { FakeLlmClient } from "../../testing/FakeLlmClient.ts";
+import { webhookSignatureFor } from "../webhookSignature.ts";
+import { UNKNOWN_SENDER } from "./DemoPhoneService.ts";
+
+const NOW = new Date("2026-12-10T18:00:00Z"); // Thursday; game 1 is Mon Dec 14
+
+/** Two captains sharing one store; team A has the sample team and schedule. */
+const setUp = async ({ loadSample = true } = {}) => {
+  const llmClient = new FakeLlmClient();
+  const built = buildServices(NOW, { llmClient });
+  const { teamService, gameService } = built;
+  const create = (ownerUserId: string) =>
+    teamService.create(ownerUserId, {
+      name: "",
+      timeZone: "America/Los_Angeles",
+    });
+  const teamA = await create("captain_a");
+  const teamB = await create("captain_b");
+  for (const team of [teamA, teamB]) {
+    if (loadSample || team === teamB) {
+      await teamService.loadSample(team.id);
+      await gameService.loadSample(team.id);
+    }
+  }
+  const rosterOf = async (teamId: string) =>
+    (await teamService.fetchRoster(teamId)).players;
+  const playerNamed = async (teamId: string, name: string) => {
+    const roster = await rosterOf(teamId);
+    const player = roster.find((candidate) => candidate.name === name);
+    if (!player) {
+      throw new Error(`no ${name}`);
+    }
+    return player;
+  };
+  const gamesOf = async (teamId: string) =>
+    (await gameService.list(teamId)).games;
+  return { ...built, llmClient, teamA, teamB, playerNamed, gamesOf };
+};
+
+describe("DemoPhoneService.send", () => {
+  test("a teammate's text reaches the webhook from their phone, signed with the team's secret", async () => {
+    const {
+      demoPhoneService,
+      smsWebhookClient,
+      repositories,
+      teamA,
+      playerNamed,
+    } = await setUp();
+    const averman = await playerNamed(teamA.id, "Lester Averman");
+
+    await demoPhoneService.send(teamA.id, {
+      senderId: averman.id,
+      body: "  I'm in monday ",
+    });
+
+    const [delivery] = smsWebhookClient.deliveries;
+    const stored = await repositories.teamRepository.findById(teamA.id);
+    expect(delivery.teamId).toBe(teamA.id);
+    expect(JSON.parse(delivery.rawBody)).toMatchObject({
+      From: "+17605550108",
+      Body: "I'm in monday",
+    });
+    expect(delivery.signature).toBe(
+      webhookSignatureFor(stored?.webhookSecret ?? "", delivery.rawBody),
+    );
+  });
+
+  test("the thread shows a stored text with what the app did: applied to a game", async () => {
+    const { demoPhoneService, llmClient, teamA, playerNamed, gamesOf } =
+      await setUp();
+    const averman = await playerNamed(teamA.id, "Lester Averman");
+    const [pylonKings] = await gamesOf(teamA.id);
+    llmClient.reply = () => ({
+      intent: "availability",
+      gameId: pylonKings.id,
+      status: "in",
+      certainty: "clear",
+      evidence: "I'm in monday",
+    });
+
+    await demoPhoneService.send(teamA.id, {
+      senderId: averman.id,
+      body: "I'm in monday",
+    });
+
+    const thread = await demoPhoneService.listThread(teamA.id);
+    expect(thread).toMatchObject([
+      {
+        senderName: "Lester Averman",
+        body: "I'm in monday",
+        tag: { outcome: "applied", status: "in", opponent: "Pylon Kings" },
+      },
+    ]);
+  });
+
+  test("a text from the unknown number lands in review as an unknown sender", async () => {
+    const { demoPhoneService, smsWebhookClient, teamA } = await setUp();
+
+    await demoPhoneService.send(teamA.id, {
+      senderId: UNKNOWN_SENDER,
+      body: "I play goal if you ever need one",
+    });
+
+    expect(JSON.parse(smsWebhookClient.deliveries[0].rawBody).From).toBe(
+      "+17605550199",
+    );
+    const thread = await demoPhoneService.listThread(teamA.id);
+    expect(thread).toMatchObject([
+      {
+        senderName: null,
+        tag: { outcome: "review", reason: "unknown_sender", isResolved: false },
+      },
+    ]);
+  });
+
+  test("texting as another team's player is not found, and nothing is sent", async () => {
+    const { demoPhoneService, smsWebhookClient, teamA, teamB, playerNamed } =
+      await setUp();
+    const theirGoalie = await playerNamed(teamB.id, "Greg Goldberg");
+
+    const result = demoPhoneService.send(teamA.id, {
+      senderId: theirGoalie.id,
+      body: "in",
+    });
+
+    await expect(result).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(smsWebhookClient.deliveries).toEqual([]);
+  });
+
+  test("an empty text is refused", async () => {
+    const { demoPhoneService, teamA } = await setUp();
+
+    const result = demoPhoneService.send(teamA.id, {
+      senderId: UNKNOWN_SENDER,
+      body: "   ",
+    });
+
+    await expect(result).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("DemoPhoneService.playGroupChat", () => {
+  test("sends the fourteen scripted texts in order through the webhook", async () => {
+    const { demoPhoneService, smsWebhookClient, teamA } = await setUp();
+
+    await demoPhoneService.playGroupChat(teamA.id);
+
+    const sent = smsWebhookClient.deliveries.map(({ rawBody }) => {
+      const { From, Body } = JSON.parse(rawBody);
+      return { from: From, body: Body };
+    });
+    expect(sent).toEqual(SAMPLE_GROUP_CHAT);
+    const thread = await demoPhoneService.listThread(teamA.id);
+    expect(thread.map((message) => message.body)).toEqual(
+      SAMPLE_GROUP_CHAT.map((text) => text.body),
+    );
+  });
+
+  test("needs the sample team and schedule, and sends nothing without them", async () => {
+    const { demoPhoneService, smsWebhookClient, teamA } = await setUp({
+      loadSample: false,
+    });
+
+    const result = demoPhoneService.playGroupChat(teamA.id);
+
+    await expect(result).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(smsWebhookClient.deliveries).toEqual([]);
+  });
+});
+
+describe("DemoPhoneService.reset", () => {
+  test("clears the captain's thread, statuses and review queue, and leaves another team's alone", async () => {
+    const {
+      demoPhoneService,
+      availabilityService,
+      messageService,
+      gameService,
+      teamA,
+      teamB,
+      playerNamed,
+      gamesOf,
+    } = await setUp();
+    for (const team of [teamA, teamB]) {
+      const goalie = await playerNamed(team.id, "Greg Goldberg");
+      const [game] = await gamesOf(team.id);
+      await availabilityService.set(team.id, {
+        gameId: game.id,
+        playerId: goalie.id,
+        status: "in",
+        source: "manual",
+      });
+      await demoPhoneService.send(team.id, {
+        senderId: UNKNOWN_SENDER,
+        body: "need a goalie?",
+      });
+    }
+
+    await demoPhoneService.reset(teamA.id);
+
+    expect(await demoPhoneService.listThread(teamA.id)).toEqual([]);
+    expect(await messageService.listReviewQueue(teamA.id)).toEqual([]);
+    const [gameA] = await gameService.fetchDashboard(teamA.id);
+    expect(gameA.readiness).toEqual({ state: "no_replies" });
+
+    expect(await demoPhoneService.listThread(teamB.id)).toHaveLength(1);
+    expect(await messageService.listReviewQueue(teamB.id)).toHaveLength(1);
+    const [gameB] = await gameService.fetchDashboard(teamB.id);
+    expect(gameB.counts.goaliesIn).toBe(1);
+  });
+});
+
+describe("DemoPhoneService.listThread team scoping", () => {
+  test("one captain's thread never shows another team's texts", async () => {
+    const { demoPhoneService, teamA, teamB } = await setUp();
+    await demoPhoneService.send(teamA.id, {
+      senderId: UNKNOWN_SENDER,
+      body: "team A only",
+    });
+
+    const thread = await demoPhoneService.listThread(teamB.id);
+
+    expect(thread).toEqual([]);
+  });
+});
