@@ -61,9 +61,9 @@ depend on; the `Impl` is free to change behind it.
 
 | Service | Public methods | Called by |
 |---|---|---|
-| `TeamService` | `create`, `createSample`, `fetchByOwner` | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner` |
-| `PlayerService` | `list`, `create`, `update`, `remove` | tRPC roster; MCP `get_roster` |
-| `GameService` | `listUpcoming`, `create`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
+| `TeamService` | `fetchByOwner`, `create`, `update`, `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner` |
+| `PlayerService` | `list` (with whether the sample team is loaded), `create`, `remove` | tRPC roster; MCP `get_roster` |
+| `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
 | `AvailabilityService` | `set` (owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
 | `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` | webhook; tRPC; MCP `list_review_queue` |
 | `DemoPhoneService` | `send`, `playGroupChat` (sign and POST to the webhook) | tRPC |
@@ -208,15 +208,16 @@ does the reading and the server only validates and saves.
 
 ## Web
 
-Screens: sign-in, create team (or "Create sample team"), roster, schedule with
-an add-game form, game dashboard (polls every 2s), phone simulator beside the
+Screens (see `docs/ux.md`): sign-in, Add team (team details and roster, with
+"Load sample team"), Add schedule (with "Load sample schedule"), game dashboard (polls every 2s), phone simulator beside the
 dashboard, review queue. Polling rather than websockets: simple, reliable, and
 enough for one captain.
 
 ## Sample team
 
-"Create sample team" seeds the roster and Monday-night schedule in
-`docs/sample-data.md`, with game dates **relative to the click**, so a reviewer
+"Load sample team" and "Load sample schedule" add the roster and Monday-night
+schedule in `docs/sample-data.md`, only what's missing, with game dates
+**relative to the click**, so a reviewer
 opening the app weeks later still has upcoming games. The same file holds the
 replay script with its expected labels and the readiness rule.
 

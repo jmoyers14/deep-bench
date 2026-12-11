@@ -1,7 +1,7 @@
 # Sample data
 
-Seed data for "Create sample team" and the script for the replay button. Modeled
-on a real adult roller hockey league (one outdoor rink, Monday nights, 4 time
+Seed data for "Load sample team" and "Load sample schedule", and the script for
+the replay button. Modeled on a real adult roller hockey league (one outdoor rink, Monday nights, 4 time
 slots, league-wide bye weeks, rainouts). Opponents and phone numbers are
 invented.
 Phone numbers use the 555-0100–0199 range, which is reserved for fiction.
