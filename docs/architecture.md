@@ -68,8 +68,8 @@ service earns its place with rules of its own.
 |---|---|---|
 | `TeamService` | `fetchByOwner`, `create`, `update`; the roster: `fetchRoster` (with whether the sample team is loaded), `addPlayer`, `removePlayer`; `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner`; MCP `get_roster` |
 | `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
-| `AvailabilityService` | `set` (owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
-| `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` | webhook; tRPC; MCP `list_review_queue` |
+| `AvailabilityService` | `set` (sets or, with `null`, clears a status; owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
+| `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` (`in` / `out` / `dismiss`) | webhook; tRPC; MCP `list_review_queue` |
 | `DemoPhoneService` | `send`, `playGroupChat` (sign and POST to the webhook) | tRPC |
 
 The webhook edge passes the raw body and signature header to
@@ -139,8 +139,8 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
 | `Team` | `ownerUserId`, `name`, `timeZone`, `webhookSecret` | Secret generated at creation |
 | `Player` | `teamId`, `name`, `nicknames[]`, `phone` (E.164), `position` (`F`/`D`/`G`) | Unique `(teamId, phone)` |
 | `Game` | `teamId`, `startsAt` (UTC), `rink`, `opponent` | Unique `(teamId, startsAt)` |
-| `Availability` | `teamId`, `gameId`, `playerId`, `status`, `source` (`manual`/`sms`/`mcp`), `messageId?`, `setAt` | Unique `(gameId, playerId)`; no row = `no_response` |
-| `Message` | `teamId`, `playerId?`, `from`, `body`, `receivedAt`, `providerMessageId`, `classification?`, `outcome` (`applied`/`review`/`ignored`), `resolvedAt?` | Unique `providerMessageId` |
+| `Availability` | `teamId`, `gameId`, `playerId`, `status`, `source` (`manual`/`sms`/`mcp`), `messageId?`, `setAt` | Unique `(gameId, playerId)`; no row = `no_response`. `setAt` is when the status was said (a text's `receivedAt`, else now); every write is conditional on it |
+| `Message` | `teamId`, `playerId?`, `gameId?` (the game code resolved it to), `from`, `body`, `receivedAt`, `providerMessageId`, `classification?`, `outcome` (`applied`/`review`/`ignored`), `resolvedAt?` | Unique `providerMessageId` |
 
 `classification` holds the model's output plus `model`, `inputTokens`,
 `outputTokens` and `latencyMs`, so cost and latency are visible per message.
@@ -152,7 +152,9 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
    HMAC-SHA256 of the raw body with the team's `webhookSecret`, compared in
    constant time. Bad signature → 401.
 2. **Dedupe.** Insert the `Message` keyed on `providerMessageId`; a duplicate
-   delivery returns 200 and does nothing else.
+   delivery returns 200 and does nothing else. The message is stored with
+   outcome `review` and only moved once decided, so a failure partway leaves
+   it in front of the captain.
 3. **Identify.** Match `From` to a player by phone. Unknown number → stored,
    outcome `review`.
 4. **Classify.** One `messages.parse` call to `claude-haiku-5-5` (fast and
@@ -167,13 +169,21 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
    and that player's last few messages. Check `stop_reason` before reading the
    output.
 5. **Decide** (code):
+   - The game: the one the model named (an id it wasn't offered counts as
+     none), else the next game if it starts within 7 days. Stored on the
+     message as `gameId` whatever the outcome.
    - `availability`, `clear`, game resolved → apply, unless the player's
-     current status came from a newer message.
+     current status came from a newer message; a message that loses to a
+     newer one is `ignored` (superseded, nothing to review).
    - `availability` that is `ambiguous`, or with no resolvable game → `review`.
    - `sub_offer` or `question` → `review`. `chatter` → `ignored`.
+   - A failed call or unusable output → `review`.
 6. **Respond 200.** Processing is inline for v1. Production version: enqueue
    after step 2 and process from a queue with retries (Cloud Tasks, as in
    Landscape), which the dedupe key already makes safe.
+7. **Review.** The captain resolves a review item as `in` or `out` (applied
+   to the message's player and game as that message, so a newer text still
+   wins) or `dismiss`es it. Manual changes go through `availability.set`.
 
 **Why certainty and not a confidence score:** a 0..1 number the model reports
 about itself is generated text, not a measured probability, so a threshold on
@@ -182,8 +192,10 @@ more than one game is a judgment about the text the model makes reliably, and
 it can be checked.
 
 **The replay script is the eval.** Each scripted message carries its expected
-`intent`, `status`, `gameId` and `certainty`; a small script runs them through
-the classifier and reports how many match.
+`intent`, `status`, `gameId`, `certainty` and outcome
+(`packages/api/src/sample/groupChat.ts`); `bun run eval:classifier` sends them
+through the real pipeline for a seeded sample team and reports how many
+match.
 
 ### The demo phone
 
