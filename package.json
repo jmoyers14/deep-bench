@@ -1,0 +1,33 @@
+{
+  "name": "deep-bench",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run dev:api & bun run dev:web",
+    "dev:api": "bun run --cwd packages/api dev",
+    "dev:web": "bun run --cwd packages/web dev",
+    "typecheck": "bun run --cwd packages/api typecheck && bun run --cwd packages/web typecheck",
+    "lint": "bunx @biomejs/biome@2.5.1 lint .",
+    "lint:fix": "bunx @biomejs/biome@2.5.1 lint --write --unsafe .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "bun run --cwd packages/api test && bun run --cwd packages/web test"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2",
+    "typescript": "^5.3.3"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.16",
+    "@trpc/client": "11.19.0",
+    "@trpc/server": "11.19.0",
+    "@trpc/tanstack-react-query": "11.19.0"
+  },
+  "overrides": {
+    "mongodb": "7.2.0",
+    "bson": "7.2.0"
+  }
+}
