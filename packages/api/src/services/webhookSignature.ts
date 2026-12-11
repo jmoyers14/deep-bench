@@ -1,8 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/** The header a signed SMS delivery carries. */
-export const WEBHOOK_SIGNATURE_HEADER = "X-DeepBench-Signature";
-
 /** HMAC-SHA256 of the raw body with the team's secret, as lowercase hex. */
 export const webhookSignatureFor = (secret: string, rawBody: string): string =>
   createHmac("sha256", secret).update(rawBody).digest("hex");

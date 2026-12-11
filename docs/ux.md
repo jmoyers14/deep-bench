@@ -142,7 +142,9 @@ reply to its suggested game, so that game isn't "No replies yet".
   each text with the sender's name above the bubble and a **tag** below it
   showing what the app did:
   - **In · vs Pylon Kings** (green), **Out · vs Pylon Kings** (gray),
-    **Needs review · Hedged** (amber), **Ignored · not about a game** (plain).
+    **Needs review · Hedged** (amber), **Ignored · not about a game** (plain),
+    **Kept newer status** (plain: a clear text a newer one from the same
+    player already overrode).
 - A text box and send button; Enter sends. The thread scrolls to the newest.
 - **Play Monday's group chat** sends the 14 scripted texts about a second
   apart, opens the Monday game, and shows "Playing…" until done. It is enabled

@@ -105,6 +105,9 @@ export const threadTagCopyFor = (
   if (tag.outcome === "ignored") {
     return { label: "Ignored · not about a game", tone: "plain" };
   }
+  if (tag.outcome === "superseded") {
+    return { label: "Kept newer status", tone: "plain" };
+  }
   if (tag.outcome === "review") {
     const reason = REVIEW_REASON_LABELS[tag.reason];
     return tag.isResolved

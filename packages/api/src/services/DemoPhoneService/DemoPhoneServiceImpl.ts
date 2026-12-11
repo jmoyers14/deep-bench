@@ -125,7 +125,11 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
 
   private tagFor(message: Message, opponentOf: Map<string, string>): ThreadTag {
     if (message.outcome === "ignored") {
-      return { outcome: "ignored" };
+      // A clear availability text is only ignored when a newer one already
+      // stands; anything else ignored wasn't about a game.
+      return message.classification?.intent === "availability"
+        ? { outcome: "superseded" }
+        : { outcome: "ignored" };
     }
     if (message.outcome === "review") {
       return {

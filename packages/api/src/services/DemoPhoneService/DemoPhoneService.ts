@@ -8,6 +8,7 @@ export const UNKNOWN_SENDER = "unknown";
 export type ThreadTag =
   | { outcome: "applied"; status: ReadStatus | null; opponent: string | null }
   | { outcome: "review"; reason: ReviewReason; isResolved: boolean }
+  | { outcome: "superseded" }
   | { outcome: "ignored" };
 
 export interface ThreadMessage {
