@@ -1,0 +1,393 @@
+import { describe, expect, test } from "bun:test";
+import type { AvailabilityStatus } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
+import type {
+  Classification,
+  MessageRecord,
+} from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type { Position } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
+import { buildServices } from "../../testing/buildServices.ts";
+
+const NOW = new Date("2026-12-10T18:00:00Z"); // Thursday; game 1 is Mon Dec 14
+
+/** A team with the sample schedule and a roster of `positions`, one player each. */
+const teamWith = async (positions: Position[], ownerUserId = "user_a") => {
+  const services = buildServices(NOW);
+  const { teamService, gameService } = services;
+  const team = await teamService.create(ownerUserId, {
+    name: "District 5",
+    timeZone: "America/Los_Angeles",
+  });
+  const players = [];
+  for (const [index, position] of positions.entries()) {
+    players.push(
+      await teamService.addPlayer(team.id, {
+        name: `Player ${index + 1}`,
+        position,
+        phone: `+1760555${String(200 + index).padStart(4, "0")}`,
+      }),
+    );
+  }
+  await gameService.loadSample(team.id);
+  const { games } = await gameService.list(team.id);
+  return { ...services, team, players, games };
+};
+
+type Arranged = Awaited<ReturnType<typeof teamWith>>;
+
+const setStatus = (
+  { repositories, team }: Arranged,
+  gameId: string,
+  playerId: string,
+  status: AvailabilityStatus,
+  messageId: string | null = null,
+) =>
+  repositories.availability.saveUnlessNewer(team.id, {
+    gameId,
+    playerId,
+    status,
+    source: messageId ? "sms" : "manual",
+    messageId,
+    setAt: NOW,
+  });
+
+const clearReading: Classification = {
+  intent: "availability",
+  gameId: null,
+  status: "in",
+  certainty: "clear",
+  evidence: "",
+  model: "fake-model",
+  inputTokens: 1,
+  outputTokens: 1,
+  latencyMs: 1,
+};
+
+let sid = 0;
+const storeMessage = async (
+  { repositories, team }: Arranged,
+  record: Partial<MessageRecord>,
+) => {
+  sid += 1;
+  const message = await repositories.message.createOnce(team.id, {
+    playerId: null,
+    from: "+17605550199",
+    body: "",
+    receivedAt: NOW,
+    providerMessageId: `SM${sid}`,
+    classification: null,
+    outcome: "review",
+    resolvedAt: null,
+    ...record,
+  });
+  if (!message) {
+    throw new Error("duplicate test message");
+  }
+  return message;
+};
+
+const firstGameOf = async (arranged: Arranged) => {
+  const dashboard = await arranged.gameService.fetchDashboard(arranged.team.id);
+  return dashboard[0];
+};
+
+const allIn = async (arranged: Arranged) => {
+  const gameId = arranged.games[0].id;
+  for (const player of arranged.players) {
+    await setStatus(arranged, gameId, player.id, "in");
+  }
+};
+
+describe("GameService.fetchDashboard: readiness", () => {
+  test("a game nobody has answered for reads 'no replies'", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({ state: "no_replies" });
+  });
+
+  test("a goalie and six skaters in is ready", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "D", "D", "D"]);
+    await allIn(arranged);
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({ state: "ready", skatersIn: 6 });
+    expect(game.counts).toMatchObject({ skatersIn: 6, goaliesIn: 1 });
+  });
+
+  test("a goalie and five skaters in is short", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "D", "D"]);
+    await allIn(arranged);
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({ state: "short", skatersIn: 5 });
+  });
+
+  test("a goalie and four skaters in is still short, not can't play", async () => {
+    const arranged = await teamWith(["G", "F", "F", "D", "D"]);
+    await allIn(arranged);
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({ state: "short", skatersIn: 4 });
+  });
+
+  test("a goalie and three skaters in can't play", async () => {
+    const arranged = await teamWith(["G", "F", "F", "D"]);
+    await allIn(arranged);
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "cant_play",
+      skatersIn: 3,
+      hasGoalie: true,
+    });
+  });
+
+  test("seven skaters and no goalie can't play", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F", "D", "D", "D"]);
+    const [goalie, ...skaters] = arranged.players;
+    const gameId = arranged.games[0].id;
+    await setStatus(arranged, gameId, goalie.id, "out");
+    for (const skater of skaters) {
+      await setStatus(arranged, gameId, skater.id, "in");
+    }
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "cant_play",
+      skatersIn: 7,
+      hasGoalie: false,
+    });
+  });
+
+  test("only 'in' counts toward readiness: maybe and out don't", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F", "D", "D"]);
+    const [goalie, f1, f2, f3, f4, d1, d2] = arranged.players;
+    const gameId = arranged.games[0].id;
+    await setStatus(arranged, gameId, goalie.id, "maybe");
+    for (const skater of [f1, f2, f3, f4]) {
+      await setStatus(arranged, gameId, skater.id, "in");
+    }
+    await setStatus(arranged, gameId, d1.id, "out");
+    await setStatus(arranged, gameId, d2.id, "maybe");
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "cant_play",
+      skatersIn: 4,
+      hasGoalie: false,
+    });
+    expect(game.counts).toEqual({
+      skatersIn: 4,
+      goaliesIn: 0,
+      out: 1,
+      noResponse: 0,
+      toReview: 0,
+    });
+  });
+
+  test("a message waiting for review counts as a reply, so the game isn't 'no replies'", async () => {
+    const arranged = await teamWith(["G", "F"]);
+    await storeMessage(arranged, { body: "who is this?" });
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.readiness).toEqual({
+      state: "cant_play",
+      skatersIn: 0,
+      hasGoalie: false,
+    });
+  });
+
+  test("each game has its own readiness", async () => {
+    const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
+    await allIn(arranged);
+
+    const dashboard = await arranged.gameService.fetchDashboard(
+      arranged.team.id,
+    );
+
+    expect(dashboard.map((game) => game.readiness.state)).toEqual([
+      "ready",
+      ...Array(7).fill("no_replies"),
+    ]);
+  });
+});
+
+describe("GameService.fetchDashboard: players and evidence", () => {
+  test("players sort in, maybe, out, then no response, the goalie first in each group", async () => {
+    const arranged = await teamWith(["F", "F", "G", "D", "F"]);
+    const [f1, f2, goalie, d1] = arranged.players;
+    const gameId = arranged.games[0].id;
+    await setStatus(arranged, gameId, f1.id, "out");
+    await setStatus(arranged, gameId, f2.id, "in");
+    await setStatus(arranged, gameId, goalie.id, "in");
+    await setStatus(arranged, gameId, d1.id, "maybe");
+
+    const game = await firstGameOf(arranged);
+
+    expect(
+      game.players.map(({ player, status }) => [player.name, status]),
+    ).toEqual([
+      ["Player 3", "in"],
+      ["Player 2", "in"],
+      ["Player 4", "maybe"],
+      ["Player 1", "out"],
+      ["Player 5", "no_response"],
+    ]);
+  });
+
+  test("a status set by a text quotes that text; one set by hand says so", async () => {
+    const arranged = await teamWith(["G", "F", "F"]);
+    const [goalie, f1] = arranged.players;
+    const gameId = arranged.games[0].id;
+    const message = await storeMessage(arranged, {
+      playerId: goalie.id,
+      from: goalie.phone ?? "",
+      body: "back feels good. I'm in",
+      classification: { ...clearReading, gameId },
+      outcome: "applied",
+    });
+    await setStatus(arranged, gameId, goalie.id, "in", message.id);
+    await setStatus(arranged, gameId, f1.id, "out");
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.players.map((row) => row.evidence)).toEqual([
+      { source: "sms", body: "back feels good. I'm in" },
+      { source: "manual" },
+      null,
+    ]);
+  });
+});
+
+describe("GameService.fetchDashboard: needs review", () => {
+  test("a review message shows on the game it names, with why it's there", async () => {
+    const arranged = await teamWith(["F", "F"]);
+    const [banks] = arranged.players;
+    const sinBin = arranged.games[1];
+    await storeMessage(arranged, {
+      playerId: banks.id,
+      from: banks.phone ?? "",
+      body: "can't do monday but I'm in for sin bin",
+      classification: {
+        ...clearReading,
+        gameId: sinBin.id,
+        certainty: "ambiguous",
+      },
+    });
+
+    const dashboard = await arranged.gameService.fetchDashboard(
+      arranged.team.id,
+    );
+
+    expect(dashboard[0].reviewItems).toEqual([]);
+    expect(dashboard[1].reviewItems).toMatchObject([
+      {
+        senderName: "Player 1",
+        reason: "hedged",
+        body: "can't do monday but I'm in for sin bin",
+      },
+    ]);
+    expect(dashboard[1].counts.toReview).toBe(1);
+  });
+
+  test("a text from an unknown number lands on the next game", async () => {
+    const arranged = await teamWith(["G"]);
+    await storeMessage(arranged, { body: "I play goal if you ever need one" });
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.reviewItems).toMatchObject([
+      { senderName: null, playerId: null, reason: "unknown_sender" },
+    ]);
+  });
+
+  test("a question, a sub offer and an unread message each say why they wait", async () => {
+    const arranged = await teamWith(["F"]);
+    const [guy] = arranged.players;
+    const fromGuy = { playerId: guy.id, from: guy.phone ?? "" };
+    await storeMessage(arranged, {
+      ...fromGuy,
+      classification: { ...clearReading, intent: "question", status: null },
+    });
+    await storeMessage(arranged, {
+      ...fromGuy,
+      classification: { ...clearReading, intent: "sub_offer", status: null },
+    });
+    await storeMessage(arranged, { ...fromGuy, classification: null });
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.reviewItems.map((item) => item.reason)).toEqual([
+      "question",
+      "sub_offer",
+      "unreadable",
+    ]);
+  });
+
+  test("a resolved message leaves the list", async () => {
+    const arranged = await teamWith(["G"]);
+    await storeMessage(arranged, { resolvedAt: NOW });
+
+    const game = await firstGameOf(arranged);
+
+    expect(game.reviewItems).toEqual([]);
+  });
+});
+
+describe("GameService.fetchDashboard: the schedule", () => {
+  test("a game more than an hour past its start is off game day", async () => {
+    const arranged = await teamWith(["G"]);
+    await arranged.gameService.create(arranged.team.id, {
+      date: "2026-12-07",
+      time: "20:05",
+      opponent: "Last week",
+    });
+
+    const dashboard = await arranged.gameService.fetchDashboard(
+      arranged.team.id,
+    );
+
+    expect(dashboard.map(({ game }) => game.opponent)).not.toContain(
+      "Last week",
+    );
+    expect(dashboard).toHaveLength(8);
+  });
+});
+
+describe("GameService.fetchDashboard team scoping", () => {
+  test("one captain's dashboard shows none of another team's games, players, statuses or messages", async () => {
+    const teamA = await teamWith(["G", "F", "F", "F", "F"], "user_a");
+    await allIn(teamA);
+    await storeMessage(teamA, { body: "team A's text" });
+    // Team B shares team A's repositories, as two captains share one database.
+    const teamB = await teamA.teamService.create("user_b", {
+      name: "B",
+      timeZone: "America/Los_Angeles",
+    });
+    await teamA.teamService.addPlayer(teamB.id, {
+      name: "B goalie",
+      position: "G",
+      phone: "+17605550300",
+    });
+    await teamA.gameService.loadSample(teamB.id);
+
+    const dashboard = await teamA.gameService.fetchDashboard(teamB.id);
+
+    expect(dashboard).toHaveLength(8);
+    const teamAGameIds = new Set(teamA.games.map((game) => game.id));
+    expect(dashboard.some(({ game }) => teamAGameIds.has(game.id))).toBe(false);
+    expect(dashboard[0].players.map(({ player }) => player.name)).toEqual([
+      "B goalie",
+    ]);
+    expect(dashboard[0].readiness).toEqual({ state: "no_replies" });
+    expect(dashboard[0].reviewItems).toEqual([]);
+  });
+});

@@ -1,13 +1,28 @@
 import { inject, injectable } from "tsyringe";
 import { DuplicateKeyError } from "../../data-access/errors.ts";
 import type {
+  Availability,
+  AvailabilityRepository,
+} from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
+import type {
   Game,
   GameRecord,
   GameRepository,
 } from "../../data-access/repositories/GameRepository/GameRepository.ts";
+import type {
+  Message,
+  MessageRepository,
+} from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type {
+  Player,
+  PlayerRepository,
+} from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import type { TeamRepository } from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
 import {
+  AVAILABILITY_REPOSITORY_TOKEN,
   GAME_REPOSITORY_TOKEN,
+  MESSAGE_REPOSITORY_TOKEN,
+  PLAYER_REPOSITORY_TOKEN,
   TEAM_REPOSITORY_TOKEN,
 } from "../../data-access/tokens.ts";
 import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
@@ -15,7 +30,38 @@ import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
 import { fetchTeam } from "../fetchTeam.ts";
-import type { GameDraft, GameService, Schedule } from "./GameService.ts";
+import { reviewReasonFor } from "../reviewReason.ts";
+import type {
+  Evidence,
+  GameCounts,
+  GameDashboard,
+  GameDraft,
+  GameService,
+  PlayerAvailability,
+  PlayerStatus,
+  Readiness,
+  ReviewItem,
+  Schedule,
+} from "./GameService.ts";
+
+const READY_SKATERS = 6;
+const MIN_SKATERS = 4;
+// A game stays on game day until an hour after puck drop, so the captain can
+// still fix the bench for a game that has just started.
+const GAME_DAY_GRACE_MS = 60 * 60 * 1000;
+
+const STATUS_ORDER: Record<PlayerStatus, number> = {
+  in: 0,
+  maybe: 1,
+  out: 2,
+  no_response: 3,
+};
+
+/** Who's said what about one game: their statuses and the reviews waiting on it. */
+interface GameReplies {
+  availability: Map<string, Availability>;
+  reviewMessages: Message[];
+}
 
 @injectable()
 export class GameServiceImpl implements GameService {
@@ -24,6 +70,12 @@ export class GameServiceImpl implements GameService {
     private readonly gameRepository: GameRepository,
     @inject(TEAM_REPOSITORY_TOKEN)
     private readonly teamRepository: TeamRepository,
+    @inject(PLAYER_REPOSITORY_TOKEN)
+    private readonly playerRepository: PlayerRepository,
+    @inject(AVAILABILITY_REPOSITORY_TOKEN)
+    private readonly availabilityRepository: AvailabilityRepository,
+    @inject(MESSAGE_REPOSITORY_TOKEN)
+    private readonly messageRepository: MessageRepository,
     @inject(CLOCK_TOKEN)
     private readonly clock: Clock,
   ) {}
@@ -71,6 +123,166 @@ export class GameServiceImpl implements GameService {
       return;
     }
     await this.gameRepository.createMany(teamId, missingSample);
+  }
+
+  async fetchDashboard(teamId: string): Promise<GameDashboard[]> {
+    const [games, players, availability, reviewMessages] = await Promise.all([
+      this.gameRepository.list(teamId),
+      this.playerRepository.list(teamId),
+      this.availabilityRepository.listForTeam(teamId),
+      this.messageRepository.listUnresolvedReview(teamId),
+    ]);
+    const cutoff = this.clock.now().getTime() - GAME_DAY_GRACE_MS;
+    const gameDay = games.filter((game) => game.startsAt.getTime() > cutoff);
+    const repliesByGame = this.groupRepliesByGame(
+      gameDay,
+      availability,
+      reviewMessages,
+    );
+    const evidenceBodies = await this.fetchEvidenceBodies(teamId, availability);
+
+    return gameDay.map((game) => {
+      const replies = repliesByGame.get(game.id) as GameReplies;
+      const rows = this.buildPlayerRows(players, replies, evidenceBodies);
+      const counts = this.countReplies(rows, replies);
+      return {
+        game,
+        readiness: this.readinessFor(counts, rows),
+        counts,
+        players: rows,
+        reviewItems: replies.reviewMessages.map((message) =>
+          this.buildReviewItem(message, players),
+        ),
+      };
+    });
+  }
+
+  private groupRepliesByGame(
+    games: Game[],
+    availability: Availability[],
+    reviewMessages: Message[],
+  ): Map<string, GameReplies> {
+    const repliesByGame = new Map<string, GameReplies>(
+      games.map((game) => [
+        game.id,
+        { availability: new Map(), reviewMessages: [] },
+      ]),
+    );
+    for (const row of availability) {
+      repliesByGame.get(row.gameId)?.availability.set(row.playerId, row);
+    }
+    const nextGame = games[0];
+    for (const message of reviewMessages) {
+      // A message with no game, or one for a game no longer on game day,
+      // attaches to the next game, so nothing waiting on the captain is hidden.
+      const replies =
+        repliesByGame.get(message.classification?.gameId ?? "") ??
+        (nextGame ? repliesByGame.get(nextGame.id) : undefined);
+      replies?.reviewMessages.push(message);
+    }
+    return repliesByGame;
+  }
+
+  private async fetchEvidenceBodies(
+    teamId: string,
+    availability: Availability[],
+  ): Promise<Map<string, string>> {
+    const messageIds = new Set(
+      availability.flatMap((row) => (row.messageId ? [row.messageId] : [])),
+    );
+    if (messageIds.size === 0) {
+      return new Map();
+    }
+    const messages = await this.messageRepository.listForTeam(teamId);
+    return new Map(
+      messages
+        .filter((message) => messageIds.has(message.id))
+        .map((message) => [message.id, message.body]),
+    );
+  }
+
+  private buildPlayerRows(
+    players: Player[],
+    replies: GameReplies,
+    evidenceBodies: Map<string, string>,
+  ): PlayerAvailability[] {
+    const rows = players.map(({ id, name, position }) => {
+      const row = replies.availability.get(id);
+      return {
+        player: { id, name, position },
+        status: row?.status ?? ("no_response" as const),
+        evidence: row ? this.evidenceFor(row, evidenceBodies) : null,
+      };
+    });
+    const goalieFirst = (row: PlayerAvailability) =>
+      row.player.position === "G" ? 0 : 1;
+    return rows.sort(
+      (a, b) =>
+        STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+        goalieFirst(a) - goalieFirst(b),
+    );
+  }
+
+  private evidenceFor(
+    row: Availability,
+    evidenceBodies: Map<string, string>,
+  ): Evidence {
+    if (row.source === "sms") {
+      return {
+        source: "sms",
+        body: (row.messageId && evidenceBodies.get(row.messageId)) || "",
+      };
+    }
+    return { source: row.source };
+  }
+
+  private countReplies(
+    rows: PlayerAvailability[],
+    replies: GameReplies,
+  ): GameCounts {
+    const countWhere = (matches: (row: PlayerAvailability) => boolean) =>
+      rows.filter(matches).length;
+    const isIn = (row: PlayerAvailability) => row.status === "in";
+    return {
+      skatersIn: countWhere((row) => isIn(row) && row.player.position !== "G"),
+      goaliesIn: countWhere((row) => isIn(row) && row.player.position === "G"),
+      out: countWhere((row) => row.status === "out"),
+      noResponse: countWhere((row) => row.status === "no_response"),
+      toReview: replies.reviewMessages.length,
+    };
+  }
+
+  private readinessFor(
+    counts: GameCounts,
+    rows: PlayerAvailability[],
+  ): Readiness {
+    const hasReplies =
+      counts.toReview > 0 || rows.some((row) => row.status !== "no_response");
+    if (!hasReplies) {
+      return { state: "no_replies" };
+    }
+    const { skatersIn } = counts;
+    const hasGoalie = counts.goaliesIn > 0;
+    if (hasGoalie && skatersIn >= READY_SKATERS) {
+      return { state: "ready", skatersIn };
+    }
+    if (hasGoalie && skatersIn >= MIN_SKATERS) {
+      return { state: "short", skatersIn };
+    }
+    return { state: "cant_play", skatersIn, hasGoalie };
+  }
+
+  private buildReviewItem(message: Message, players: Player[]): ReviewItem {
+    const sender = players.find((player) => player.id === message.playerId);
+    return {
+      messageId: message.id,
+      playerId: message.playerId,
+      senderName: sender?.name ?? null,
+      from: message.from,
+      body: message.body,
+      reason: reviewReasonFor(message),
+      receivedAt: message.receivedAt,
+    };
   }
 
   // A team plays one game at a time, so a sample game whose start time is
