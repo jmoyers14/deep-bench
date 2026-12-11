@@ -5,3 +5,4 @@
 export const AUTH_SERVICE_TOKEN = "AuthService";
 export const TEAM_SERVICE_TOKEN = "TeamService";
 export const GAME_SERVICE_TOKEN = "GameService";
+export const DEMO_PHONE_SERVICE_TOKEN = "DemoPhoneService";
