@@ -175,7 +175,7 @@ packages/
 - **Unknown numbers can only be dismissed from review**, not added to the
   roster from there. The captain adds the teammate on the roster screen.
 - **The eval is the 14 replay messages, run by hand** (`bun run
-  eval:classifier`), not in CI, because it calls the real model.
+eval:classifier`), not in CI, because it calls the real model.
 
 ## What I'd do next
 
