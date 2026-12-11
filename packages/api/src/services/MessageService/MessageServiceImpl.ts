@@ -35,8 +35,8 @@ import { AVAILABILITY_SERVICE_TOKEN } from "../tokens.ts";
 import { isValidWebhookSignature } from "../webhookSignature.ts";
 import type {
   MessageService,
-  ReviewDecision,
   ReviewItem,
+  ReviewResolution,
   SmsDelivery,
 } from "./MessageService.ts";
 
@@ -115,7 +115,7 @@ export class MessageServiceImpl implements MessageService {
   async resolve(
     teamId: string,
     messageId: string,
-    decision: ReviewDecision,
+    { decision, gameId }: ReviewResolution,
   ): Promise<void> {
     const message = await this.messageRepository.findById(teamId, messageId);
     if (!message) {
@@ -131,7 +131,7 @@ export class MessageServiceImpl implements MessageService {
       return;
     }
     if (decision !== "dismiss") {
-      await this.applyReviewDecision(message, decision);
+      await this.applyReviewDecision(message, decision, gameId);
     }
     await this.messageRepository.update(teamId, messageId, {
       resolvedAt: this.clock.now(),
@@ -323,15 +323,22 @@ export class MessageServiceImpl implements MessageService {
   private async applyReviewDecision(
     message: Message,
     status: "in" | "out",
+    chosenGameId: string | undefined,
   ): Promise<void> {
-    if (!message.playerId || !message.gameId) {
+    const gameId = chosenGameId ?? message.gameId;
+    if (!message.playerId) {
       throw new ServiceError(
         "BAD_REQUEST",
-        "This message has no player and game to apply. Dismiss it and set availability on the game.",
+        "This number isn't on the roster. Dismiss it and add the teammate first.",
       );
     }
+    if (!gameId) {
+      throw new ServiceError("BAD_REQUEST", "Choose the game to apply it to.");
+    }
+    // set() checks the game is this team's, so a chosen id can't reach
+    // another team's schedule.
     await this.availabilityService.set(message.teamId, {
-      gameId: message.gameId,
+      gameId,
       playerId: message.playerId,
       status,
       source: "sms",

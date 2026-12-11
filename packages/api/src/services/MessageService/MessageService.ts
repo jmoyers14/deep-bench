@@ -15,6 +15,16 @@ export interface SmsDelivery {
 
 export type ReviewDecision = "in" | "out" | "dismiss";
 
+export interface ReviewResolution {
+  decision: ReviewDecision;
+  /**
+   * The game "in" or "out" applies to, when the captain picks a different one
+   * than the message's (the model may not have named one, and the 7-day
+   * default can be the wrong game). Defaults to the message's game.
+   */
+  gameId?: string;
+}
+
 /** A message waiting for the captain, with what the model read in it. */
 export interface ReviewItem {
   messageId: string;
@@ -47,12 +57,13 @@ export interface MessageService {
   listReviewQueue(teamId: string): Promise<ReviewItem[]>;
   /**
    * Clears a message from the review queue. "in" or "out" first applies that
-   * status to the message's player and game, as that message (so a newer
-   * text still wins); "dismiss" only clears it.
+   * status to the message's player, for the chosen game or else the
+   * message's, as that message (so a newer text still wins); "dismiss" only
+   * clears it.
    */
   resolve(
     teamId: string,
     messageId: string,
-    decision: ReviewDecision,
+    resolution: ReviewResolution,
   ): Promise<void>;
 }
