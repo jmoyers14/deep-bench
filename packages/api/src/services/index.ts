@@ -13,6 +13,11 @@ import {
   CLERK_CONFIG_TOKEN,
   loadClerkConfig,
 } from "../integrations/auth/clerkConfig.ts";
+import { AnthropicClient } from "../integrations/llm/AnthropicClient.ts";
+import {
+  ANTHROPIC_CONFIG_TOKEN,
+  loadAnthropicConfig,
+} from "../integrations/llm/anthropicConfig.ts";
 import { GameRepositoryImpl } from "../data-access/repositories/GameRepository/GameRepositoryImpl.ts";
 import { PlayerRepositoryImpl } from "../data-access/repositories/PlayerRepository/PlayerRepositoryImpl.ts";
 import { TeamRepositoryImpl } from "../data-access/repositories/TeamRepository/TeamRepositoryImpl.ts";
@@ -21,7 +26,7 @@ import {
   PLAYER_REPOSITORY_TOKEN,
   TEAM_REPOSITORY_TOKEN,
 } from "../data-access/tokens.ts";
-import { AUTH_CLIENT_TOKEN } from "../integrations/tokens.ts";
+import { AUTH_CLIENT_TOKEN, LLM_CLIENT_TOKEN } from "../integrations/tokens.ts";
 import { LOGGER_TOKEN } from "../logging/Logger.ts";
 import { rootLogger } from "../logging/pinoLogger.ts";
 import { CLOCK_TOKEN, systemClock } from "../time/Clock.ts";
@@ -50,10 +55,14 @@ container.register(DATABASE_CONFIG_TOKEN, {
 container.register(CLERK_CONFIG_TOKEN, {
   useFactory: instanceCachingFactory(() => loadClerkConfig()),
 });
+container.register(ANTHROPIC_CONFIG_TOKEN, {
+  useFactory: instanceCachingFactory(() => loadAnthropicConfig()),
+});
 container.register(LOGGER_TOKEN, { useValue: rootLogger });
 container.register(CLOCK_TOKEN, { useValue: systemClock });
 
 container.registerSingleton(AUTH_CLIENT_TOKEN, ClerkClient);
+container.registerSingleton(LLM_CLIENT_TOKEN, AnthropicClient);
 
 container.registerSingleton(TEAM_REPOSITORY_TOKEN, TeamRepositoryImpl);
 container.registerSingleton(PLAYER_REPOSITORY_TOKEN, PlayerRepositoryImpl);
