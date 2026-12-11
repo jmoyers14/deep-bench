@@ -29,7 +29,9 @@ describe("game day routes", () => {
   test("a captain's Reset clears only their own team's thread and statuses", async () => {
     const { captainA, captainB } = await twoCaptains();
     for (const captain of [captainA, captainB]) {
-      const [{ game, players }] = await captain.games.dashboard();
+      const {
+        games: [{ game, players }],
+      } = await captain.games.dashboard();
       await captain.availability.set({
         gameId: game.id,
         playerId: players[0].player.id,
@@ -41,13 +43,13 @@ describe("game day routes", () => {
     await captainB.demoPhone.reset();
 
     expect(await captainB.demoPhone.thread()).toEqual([]);
-    expect((await captainB.games.dashboard())[0].readiness).toEqual({
+    expect((await captainB.games.dashboard()).games[0].readiness).toEqual({
       state: "no_replies",
     });
     expect(await captainA.demoPhone.thread()).toHaveLength(1);
-    const [gameA] = await captainA.games.dashboard();
-    expect(gameA.counts.goaliesIn).toBe(1);
-    expect(gameA.reviewItems).toHaveLength(1);
+    const dashboardA = await captainA.games.dashboard();
+    expect(dashboardA.games[0].counts.goaliesIn).toBe(1);
+    expect(dashboardA.reviewItems).toHaveLength(1);
   });
 
   test("a captain's dashboard shows only their own games", async () => {
@@ -58,8 +60,8 @@ describe("game day routes", () => {
       captainB.games.dashboard(),
     ]);
 
-    const idsA = new Set(dashboardA.map(({ game }) => game.id));
-    expect(dashboardB).toHaveLength(8);
-    expect(dashboardB.some(({ game }) => idsA.has(game.id))).toBe(false);
+    const idsA = new Set(dashboardA.games.map(({ game }) => game.id));
+    expect(dashboardB.games).toHaveLength(8);
+    expect(dashboardB.games.some(({ game }) => idsA.has(game.id))).toBe(false);
   });
 });

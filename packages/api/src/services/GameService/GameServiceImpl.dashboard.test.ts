@@ -86,9 +86,12 @@ const storeMessage = async (
   return message;
 };
 
+const dashboardOf = (arranged: Arranged) =>
+  arranged.gameService.fetchDashboard(arranged.team.id);
+
 const firstGameOf = async (arranged: Arranged) => {
-  const dashboard = await arranged.gameService.fetchDashboard(arranged.team.id);
-  return dashboard[0];
+  const { games } = await dashboardOf(arranged);
+  return games[0];
 };
 
 const allIn = async (arranged: Arranged) => {
@@ -199,7 +202,6 @@ describe("GameService.fetchDashboard: readiness", () => {
       goaliesIn: 0,
       out: 1,
       noResponse: 0,
-      toReview: 0,
     });
   });
 
@@ -287,11 +289,9 @@ describe("GameService.fetchDashboard: readiness", () => {
     const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
     await allIn(arranged);
 
-    const dashboard = await arranged.gameService.fetchDashboard(
-      arranged.team.id,
-    );
+    const { games } = await dashboardOf(arranged);
 
-    expect(dashboard.map((game) => game.readiness.state)).toEqual([
+    expect(games.map((game) => game.readiness.state)).toEqual([
       "ready",
       ...Array(7).fill("no_replies"),
     ]);
@@ -347,7 +347,27 @@ describe("GameService.fetchDashboard: players and evidence", () => {
 });
 
 describe("GameService.fetchDashboard: needs review", () => {
-  test("a review message shows on the game it names, with why it's there", async () => {
+  test("every review message is in one list above the games, not on a game", async () => {
+    const arranged = await teamWith(["F", "F"]);
+    const [banks] = arranged.players;
+    await storeMessage(arranged, {
+      playerId: banks.id,
+      from: banks.phone ?? "",
+      body: "prob in",
+      classification: { ...clearReading, certainty: "ambiguous" },
+    });
+    await storeMessage(arranged, { body: "I play goal if you ever need one" });
+
+    const dashboard = await dashboardOf(arranged);
+
+    expect(dashboard.reviewItems).toMatchObject([
+      { senderName: "Player 1", reason: "hedged", body: "prob in" },
+      { senderName: null, playerId: null, reason: "unknown_sender" },
+    ]);
+    expect(dashboard.games[0]).not.toHaveProperty("reviewItems");
+  });
+
+  test("a review message suggests the game code resolved it to", async () => {
     const arranged = await teamWith(["F", "F"]);
     const [banks] = arranged.players;
     const sinBin = arranged.games[1];
@@ -363,30 +383,18 @@ describe("GameService.fetchDashboard: needs review", () => {
       },
     });
 
-    const dashboard = await arranged.gameService.fetchDashboard(
-      arranged.team.id,
-    );
+    const { reviewItems } = await dashboardOf(arranged);
 
-    expect(dashboard[0].reviewItems).toEqual([]);
-    expect(dashboard[1].reviewItems).toMatchObject([
-      {
-        senderName: "Player 1",
-        reason: "hedged",
-        body: "can't do monday but I'm in for sin bin",
-      },
-    ]);
-    expect(dashboard[1].counts.toReview).toBe(1);
+    expect(reviewItems[0].suggestedGameId).toBe(sinBin.id);
   });
 
-  test("a text from an unknown number lands on the next game", async () => {
+  test("a message with no game, like an unknown number's, suggests the next game", async () => {
     const arranged = await teamWith(["G"]);
     await storeMessage(arranged, { body: "I play goal if you ever need one" });
 
-    const game = await firstGameOf(arranged);
+    const { reviewItems } = await dashboardOf(arranged);
 
-    expect(game.reviewItems).toMatchObject([
-      { senderName: null, playerId: null, reason: "unknown_sender" },
-    ]);
+    expect(reviewItems[0].suggestedGameId).toBe(arranged.games[0].id);
   });
 
   test("a question, a sub offer and an unread message each say why they wait", async () => {
@@ -403,9 +411,9 @@ describe("GameService.fetchDashboard: needs review", () => {
     });
     await storeMessage(arranged, { ...fromGuy, classification: null });
 
-    const game = await firstGameOf(arranged);
+    const { reviewItems } = await dashboardOf(arranged);
 
-    expect(game.reviewItems.map((item) => item.reason)).toEqual([
+    expect(reviewItems.map((item) => item.reason)).toEqual([
       "question",
       "sub_offer",
       "unreadable",
@@ -416,9 +424,9 @@ describe("GameService.fetchDashboard: needs review", () => {
     const arranged = await teamWith(["G"]);
     await storeMessage(arranged, { resolvedAt: NOW });
 
-    const game = await firstGameOf(arranged);
+    const { reviewItems } = await dashboardOf(arranged);
 
-    expect(game.reviewItems).toEqual([]);
+    expect(reviewItems).toEqual([]);
   });
 });
 
@@ -431,14 +439,10 @@ describe("GameService.fetchDashboard: the schedule", () => {
       opponent: "Last week",
     });
 
-    const dashboard = await arranged.gameService.fetchDashboard(
-      arranged.team.id,
-    );
+    const { games } = await dashboardOf(arranged);
 
-    expect(dashboard.map(({ game }) => game.opponent)).not.toContain(
-      "Last week",
-    );
-    expect(dashboard).toHaveLength(8);
+    expect(games.map(({ game }) => game.opponent)).not.toContain("Last week");
+    expect(games).toHaveLength(8);
   });
 });
 
@@ -459,15 +463,17 @@ describe("GameService.fetchDashboard team scoping", () => {
     });
     await teamA.gameService.loadSample(teamB.id);
 
-    const dashboard = await teamA.gameService.fetchDashboard(teamB.id);
+    const { games, reviewItems } = await teamA.gameService.fetchDashboard(
+      teamB.id,
+    );
 
-    expect(dashboard).toHaveLength(8);
+    expect(games).toHaveLength(8);
     const teamAGameIds = new Set(teamA.games.map((game) => game.id));
-    expect(dashboard.some(({ game }) => teamAGameIds.has(game.id))).toBe(false);
-    expect(dashboard[0].players.map(({ player }) => player.name)).toEqual([
+    expect(games.some(({ game }) => teamAGameIds.has(game.id))).toBe(false);
+    expect(games[0].players.map(({ player }) => player.name)).toEqual([
       "B goalie",
     ]);
-    expect(dashboard[0].readiness).toEqual({ state: "no_replies" });
-    expect(dashboard[0].reviewItems).toEqual([]);
+    expect(games[0].readiness).toEqual({ state: "no_replies" });
+    expect(reviewItems).toEqual([]);
   });
 });

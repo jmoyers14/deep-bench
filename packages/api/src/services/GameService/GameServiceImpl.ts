@@ -34,6 +34,7 @@ import { calendarDateIn, instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type {
+  Dashboard,
   Evidence,
   GameCounts,
   GameDashboard,
@@ -127,15 +128,17 @@ export class GameServiceImpl implements GameService {
     await this.gameRepository.createMany(teamId, missingSample);
   }
 
-  async fetchDashboard(teamId: string): Promise<GameDashboard[]> {
-    const [games, players, availability, reviewMessages] = await Promise.all([
-      this.gameRepository.list(teamId),
-      this.playerRepository.list(teamId),
-      this.availabilityRepository.listForTeam(teamId),
-      this.messageRepository.listUnresolvedReview(teamId),
-    ]);
+  async fetchDashboard(teamId: string): Promise<Dashboard> {
+    const [schedule, players, availability, reviewMessages] = await Promise.all(
+      [
+        this.gameRepository.list(teamId),
+        this.playerRepository.list(teamId),
+        this.availabilityRepository.listForTeam(teamId),
+        this.messageRepository.listUnresolvedReview(teamId),
+      ],
+    );
     const cutoff = this.clock.now().getTime() - GAME_DAY_GRACE_MS;
-    const gameDay = games.filter((game) => game.startsAt.getTime() > cutoff);
+    const gameDay = schedule.filter((game) => game.startsAt.getTime() > cutoff);
     const repliesByGame = this.groupRepliesByGame(
       gameDay,
       availability,
@@ -143,20 +146,25 @@ export class GameServiceImpl implements GameService {
     );
     const evidenceBodies = await this.fetchEvidenceBodies(teamId, availability);
 
-    return gameDay.map((game) => {
+    const games = gameDay.map((game): GameDashboard => {
       const replies = repliesByGame.get(game.id) as GameReplies;
       const rows = this.buildPlayerRows(players, replies, evidenceBodies);
-      const counts = this.countReplies(rows, replies);
+      const counts = this.countReplies(rows);
       return {
         game,
-        readiness: this.readinessFor(counts, rows),
+        readiness: this.readinessFor(counts, rows, replies),
         counts,
         players: rows,
-        reviewItems: replies.reviewMessages.map((message) =>
-          this.buildReviewItem(message, players),
-        ),
       };
     });
+    const reviewItems = reviewMessages.map((message) =>
+      this.buildReviewItem(
+        message,
+        players,
+        this.suggestedGameFor(message, gameDay),
+      ),
+    );
+    return { reviewItems, games };
   }
 
   private groupRepliesByGame(
@@ -173,16 +181,18 @@ export class GameServiceImpl implements GameService {
     for (const row of availability) {
       repliesByGame.get(row.gameId)?.availability.set(row.playerId, row);
     }
-    const nextGame = games[0];
     for (const message of reviewMessages) {
-      // A message with no game, or one for a game no longer on game day,
-      // attaches to the next game, so nothing waiting on the captain is hidden.
-      const replies =
-        repliesByGame.get(message.gameId ?? "") ??
-        (nextGame ? repliesByGame.get(nextGame.id) : undefined);
-      replies?.reviewMessages.push(message);
+      const gameId = this.suggestedGameFor(message, games);
+      repliesByGame.get(gameId ?? "")?.reviewMessages.push(message);
     }
     return repliesByGame;
+  }
+
+  // A text with no game, or one for a game no longer on game day, is offered
+  // for the next game: the one the 7-day default would have picked.
+  private suggestedGameFor(message: Message, gameDay: Game[]): string | null {
+    const isOnGameDay = gameDay.some((game) => game.id === message.gameId);
+    return isOnGameDay ? message.gameId : (gameDay[0]?.id ?? null);
   }
 
   private async fetchEvidenceBodies(
@@ -238,10 +248,7 @@ export class GameServiceImpl implements GameService {
     return { source: row.source };
   }
 
-  private countReplies(
-    rows: PlayerAvailability[],
-    replies: GameReplies,
-  ): GameCounts {
+  private countReplies(rows: PlayerAvailability[]): GameCounts {
     const countWhere = (matches: (row: PlayerAvailability) => boolean) =>
       rows.filter(matches).length;
     const isIn = (row: PlayerAvailability) => row.status === "in";
@@ -250,16 +257,18 @@ export class GameServiceImpl implements GameService {
       goaliesIn: countWhere((row) => isIn(row) && row.player.position === "G"),
       out: countWhere((row) => row.status === "out"),
       noResponse: countWhere((row) => row.status === "no_response"),
-      toReview: replies.reviewMessages.length,
     };
   }
 
   private readinessFor(
     counts: GameCounts,
     rows: PlayerAvailability[],
+    replies: GameReplies,
   ): Readiness {
+    // A text waiting for review about this game is still a reply to it.
     const hasReplies =
-      counts.toReview > 0 || rows.some((row) => row.status !== "no_response");
+      replies.reviewMessages.length > 0 ||
+      rows.some((row) => row.status !== "no_response");
     if (!hasReplies) {
       return { state: "no_replies" };
     }
@@ -292,10 +301,15 @@ export class GameServiceImpl implements GameService {
     return { state: "waiting", skatersIn, hasGoalie };
   }
 
-  private buildReviewItem(message: Message, players: Player[]): ReviewItem {
+  private buildReviewItem(
+    message: Message,
+    players: Player[],
+    suggestedGameId: string | null,
+  ): ReviewItem {
     const sender = players.find((player) => player.id === message.playerId);
     return {
       messageId: message.id,
+      suggestedGameId,
       playerId: message.playerId,
       senderName: sender?.name ?? null,
       from: message.from,

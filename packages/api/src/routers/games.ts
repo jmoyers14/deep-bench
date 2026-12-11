@@ -1,8 +1,5 @@
 import { z } from "zod";
-import type {
-  Game,
-  GameDashboard,
-} from "../services/GameService/GameService.ts";
+import type { Dashboard, Game } from "../services/GameService/GameService.ts";
 import { router, teamProcedure } from "../trpc.ts";
 import { calendarDate, objectId, wallTime } from "./validators.ts";
 
@@ -14,24 +11,22 @@ const toGameView = ({ id, startsAt, opponent, rink }: Game) => ({
   rink,
 });
 
-const toGameDashboardView = ({
-  game,
-  reviewItems,
-  ...rest
-}: GameDashboard) => ({
-  ...rest,
-  game: toGameView(game),
+const toDashboardView = ({ reviewItems, games }: Dashboard) => ({
   reviewItems: reviewItems.map((item) => ({
     ...item,
     receivedAt: item.receivedAt.toISOString(),
   })),
+  games: games.map(({ game, ...rest }) => ({
+    ...rest,
+    game: toGameView(game),
+  })),
 });
 
 export const gamesRouter = router({
-  /** Game day: every game still to play, with availability and readiness. */
+  /** Game day: the review list, and every game still to play with availability and readiness. */
   dashboard: teamProcedure.query(async ({ ctx }) => {
-    const games = await ctx.services.gameService.fetchDashboard(ctx.teamId);
-    return games.map(toGameDashboardView);
+    const dashboard = await ctx.services.gameService.fetchDashboard(ctx.teamId);
+    return toDashboardView(dashboard);
   }),
 
   list: teamProcedure.query(async ({ ctx }) => {

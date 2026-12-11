@@ -54,9 +54,14 @@ export interface PlayerAvailability {
   evidence: Evidence | null;
 }
 
-/** A message waiting for the captain in this game's Needs review list. */
+/** A message waiting for the captain in the team's Needs review list. */
 export interface ReviewItem {
   messageId: string;
+  /**
+   * The game the captain is offered first: the one code resolved the text to,
+   * or the next game when it has none. Null when there's no game to play.
+   */
+  suggestedGameId: string | null;
   /** Null for a number that isn't on the roster. */
   playerId: string | null;
   senderName: string | null;
@@ -71,7 +76,6 @@ export interface GameCounts {
   goaliesIn: number;
   out: number;
   noResponse: number;
-  toReview: number;
 }
 
 export interface GameDashboard {
@@ -80,7 +84,16 @@ export interface GameDashboard {
   counts: GameCounts;
   /** In, maybe, out, then no response; the goalie first in each group. */
   players: PlayerAvailability[];
+}
+
+export interface Dashboard {
+  /**
+   * Everything waiting on the captain, oldest first, in one list above the
+   * games: the captain decides what each text meant and which game it's for.
+   */
   reviewItems: ReviewItem[];
+  /** Each game still to play, soonest first. */
+  games: GameDashboard[];
 }
 
 /** The team's schedule. Every method takes `teamId` first. */
@@ -90,6 +103,6 @@ export interface GameService {
   remove(teamId: string, gameId: string): Promise<void>;
   /** Adds the sample games the schedule is missing, dated relative to now. */
   loadSample(teamId: string): Promise<void>;
-  /** Game day: each game still to play, soonest first, with who's in and why. */
-  fetchDashboard(teamId: string): Promise<GameDashboard[]>;
+  /** Game day: the review list, and each game still to play with who's in and why. */
+  fetchDashboard(teamId: string): Promise<Dashboard>;
 }

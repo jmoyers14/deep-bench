@@ -87,7 +87,7 @@ screen the phone stacks below.
 ┌ DEEP BENCH  District 5  12 players · 8 games    [Edit team][Edit schedule] ┐
 │ SCHEDULE  Updates as texts come in.        │      Texting as [Averman ▾]    │
 │ ┌ DEC 14  vs Pylon Kings          [Can't play] ┐   ╭──────────────────╮    │
-│ │ Monday · 8:05 PM · 2 in · 2 out · 6 to review│   │   D5  District 5  │    │
+│ │ Monday · 8:05 PM · 2 in · 2 out              │   │   D5  District 5  │    │
 │ │ ┌ ⚠ CAN'T PLAY — 1 SKATER ────────────────┐ │   │ Averman           │    │
 │ │ │ Need a goalie and at least 4 skaters.    │ │   │ (I'm in monday)   │    │
 │ │ └──────────────────────────────────────────┘ │   │ [In · vs Pylon K] │    │
@@ -105,29 +105,34 @@ screen the phone stacks below.
 
 ### Left: the schedule
 
+- **Needs review**, above the game cards, shown only when there are items:
+  every text the app couldn't apply on its own, for any game, oldest first.
+  Each row shows who sent it, why it's in review (Hedged, Question, Sub offer,
+  No game named, Unknown number, Couldn't read it), and the quoted text. A game
+  picker starts on the game code suggested (the one the text was resolved to,
+  or the next game when it named none); **Mark in** / **Mark out** apply that
+  status to the picked game with the text as evidence, and **Dismiss** clears
+  it. An unknown number gets only Dismiss. When a newer status was kept, the
+  list says so.
 - A column of game cards, soonest first. The next game is **open by default**;
   clicking a header opens that game and closes the others.
 - **Collapsed card:** date block (month, big day number), "vs Opponent",
   weekday · time · counts, and a readiness chip.
 - **Open card**, top to bottom:
   1. **Readiness banner**: title plus one line of detail (wording below).
-  2. **Four counts:** skaters in, goalies in, no reply, to review. Big numbers
-     in the display font, tabular figures.
-  3. **Needs review**, shown only when there are items: who sent it, why it's
-     in review (Hedged, Question, Sub offer, Two games in one text, Unknown
-     number), and the quoted text. **Mark in** / **Mark out** apply the status
-     with that text as evidence; **Dismiss** clears it. An unknown number gets
-     only Dismiss.
-  4. **Players**, sorted in, then out, then no reply, goalie first in each
-     group: position, name, the **evidence** (the text that set the status, in
-     quotes, or "Set by you"), and a status pill.
+  2. **Four counts:** skaters in, goalies in, out, no reply. Big numbers in
+     the display font, tabular figures.
+  3. **Players**, sorted in, then maybe, then out, then no reply, goalie first
+     in each group: position, name, the **evidence** (the text that set the
+     status, in quotes, or "Set by you"), and a status pill.
 - **Setting availability by hand:** the pill is a button. Clicking it goes
   No reply → In → Out → No reply; the evidence line changes to "Set by you"
   (`source: manual`).
 
-The review queue lives inside each game's card, not on a screen of its own:
-the captain works it where they see its effect on readiness. Messages with no
-game (an unknown sender) attach to the next game.
+The review list sits above the games rather than inside a card: a hedged text
+may not be about the game it was filed under, so the captain decides what it
+meant and which game it's for. A text waiting for review still counts as a
+reply to its suggested game, so that game isn't "No replies yet".
 
 ### Right: the demo phone
 
@@ -209,5 +214,4 @@ Decided while prototyping; change freely if the build suggests better:
 
 - Edit a teammate or game in place (click a row to reopen it in the draft card).
 - Nicknames in the add-teammate card.
-- A team-wide review queue across all games.
 - An MCP connection screen showing the `/mcp` URL and how to add it to Claude.

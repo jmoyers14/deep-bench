@@ -202,12 +202,16 @@ describe("DemoPhoneService.reset", () => {
 
     expect(await demoPhoneService.listThread(teamA.id)).toEqual([]);
     expect(await messageService.listReviewQueue(teamA.id)).toEqual([]);
-    const [gameA] = await gameService.fetchDashboard(teamA.id);
+    const {
+      games: [gameA],
+    } = await gameService.fetchDashboard(teamA.id);
     expect(gameA.readiness).toEqual({ state: "no_replies" });
 
     expect(await demoPhoneService.listThread(teamB.id)).toHaveLength(1);
     expect(await messageService.listReviewQueue(teamB.id)).toHaveLength(1);
-    const [gameB] = await gameService.fetchDashboard(teamB.id);
+    const {
+      games: [gameB],
+    } = await gameService.fetchDashboard(teamB.id);
     expect(gameB.counts.goaliesIn).toBe(1);
   });
 });

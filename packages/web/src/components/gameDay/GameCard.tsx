@@ -1,18 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { CircleCheck, Clock, TriangleAlert } from "lucide-react";
-import { useState } from "react";
 import { formatGameTime } from "../../format.ts";
-import {
-  type GameDashboard,
-  type PlayerRow,
-  type ReviewItem,
-  trpc,
-} from "../../trpc.ts";
-import { Button } from "../../ui/Button.tsx";
+import { type GameDashboard, type PlayerRow, trpc } from "../../trpc.ts";
 import { ErrorLine } from "../../ui/Card.tsx";
 import {
   NEXT_STATUS,
-  REVIEW_REASON_LABELS,
   readinessCopyFor,
   STATUS_LABELS,
   type Tone,
@@ -49,8 +41,6 @@ export const toneClassesFor = (tone: Tone) => TONE_CLASSES[tone];
 
 interface GameCardProps {
   dashboard: GameDashboard;
-  /** Every game on game day, for moving a review item to another game. */
-  gameOptions: GameOption[];
   timeZone: string;
   isOpen: boolean;
   onToggle: () => void;
@@ -58,7 +48,6 @@ interface GameCardProps {
 
 export const GameCard = ({
   dashboard,
-  gameOptions,
   timeZone,
   isOpen,
   onToggle,
@@ -74,7 +63,6 @@ export const GameCard = ({
     formatGameTime(game.startsAt, timeZone),
     `${inCount} in`,
     `${counts.out} out`,
-    ...(counts.toReview ? [`${counts.toReview} to review`] : []),
   ].join(" · ");
 
   return (
@@ -105,26 +93,20 @@ export const GameCard = ({
           {readiness.chip}
         </span>
       </button>
-      {isOpen && <OpenGame dashboard={dashboard} gameOptions={gameOptions} />}
+      {isOpen && <OpenGame dashboard={dashboard} />}
     </article>
   );
 };
 
-const OpenGame = ({
-  dashboard,
-  gameOptions,
-}: {
-  dashboard: GameDashboard;
-  gameOptions: GameOption[];
-}) => {
+const OpenGame = ({ dashboard }: { dashboard: GameDashboard }) => {
   const { counts } = dashboard;
   const readiness = readinessCopyFor(dashboard.readiness);
   const BannerIcon = BANNER_ICONS[readiness.tone];
   const stats = [
     { value: counts.skatersIn, label: "Skaters in" },
     { value: counts.goaliesIn, label: "Goalies in" },
+    { value: counts.out, label: "Out" },
     { value: counts.noResponse, label: "No reply" },
-    { value: counts.toReview, label: "To review" },
   ];
 
   return (
@@ -150,144 +132,7 @@ const OpenGame = ({
           </div>
         ))}
       </div>
-      <NeedsReview
-        items={dashboard.reviewItems}
-        gameId={dashboard.game.id}
-        gameOptions={gameOptions}
-      />
       <PlayerList gameId={dashboard.game.id} rows={dashboard.players} />
-    </div>
-  );
-};
-
-type Decision = "in" | "out" | "dismiss";
-
-/** A game the captain can apply a review item to, labeled for a picker. */
-export interface GameOption {
-  id: string;
-  label: string;
-}
-
-const NeedsReview = ({
-  items,
-  gameId,
-  gameOptions,
-}: {
-  items: ReviewItem[];
-  gameId: string;
-  gameOptions: GameOption[];
-}) => {
-  // Kept here, not on the row: the row leaves the list once it's resolved.
-  const [keptNotice, setKeptNotice] = useState<string | null>(null);
-  const resolve = useMutation(
-    trpc.messages.resolve.mutationOptions({ onSettled: invalidateGameDay }),
-  );
-
-  const decide = (item: ReviewItem, decision: Decision, toGameId: string) => {
-    setKeptNotice(null);
-    resolve.mutate(
-      { messageId: item.messageId, decision, gameId: toGameId },
-      {
-        onSuccess: ({ isApplied }) => {
-          if (decision !== "dismiss" && !isApplied) {
-            setKeptNotice(
-              `${item.senderName ?? "That player"} has a newer status for that game, so it was kept.`,
-            );
-          }
-        },
-      },
-    );
-  };
-
-  if (items.length === 0 && !keptNotice) {
-    return null;
-  }
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="display-title text-[17px]">Needs review</h3>
-      <ErrorLine message={resolve.error?.message} />
-      {keptNotice && (
-        <p role="status" className="text-sm text-muted">
-          {keptNotice}
-        </p>
-      )}
-      {items.map((item) => (
-        <ReviewRow
-          key={item.messageId}
-          item={item}
-          defaultGameId={gameId}
-          gameOptions={gameOptions}
-          isBusy={resolve.isPending}
-          onDecide={(decision, toGameId) => decide(item, decision, toGameId)}
-        />
-      ))}
-    </section>
-  );
-};
-
-const ReviewRow = ({
-  item,
-  defaultGameId,
-  gameOptions,
-  isBusy,
-  onDecide,
-}: {
-  item: ReviewItem;
-  defaultGameId: string;
-  gameOptions: GameOption[];
-  isBusy: boolean;
-  onDecide: (decision: Decision, gameId: string) => void;
-}) => {
-  // Defaults to the game this card shows, which is the one code resolved the
-  // text to; the captain can move it (Banks: "can't do monday but I'm in for sin bin").
-  const [toGameId, setToGameId] = useState(defaultGameId);
-
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-review-soft px-3 py-2.5">
-      <div className="min-w-0 flex-[1_1_240px]">
-        <div className="text-sm font-medium text-review-ink">
-          {item.senderName ?? "Unknown number"} ·{" "}
-          {REVIEW_REASON_LABELS[item.reason]}
-        </div>
-        <div className="text-[15px] text-heading">“{item.body}”</div>
-      </div>
-      {item.playerId && (
-        <>
-          <select
-            aria-label={`Game for ${item.senderName ?? "this text"}`}
-            className="h-9 max-w-[200px] rounded-lg border border-gray-300 bg-card px-2 text-sm text-heading tabular-nums focus-ring"
-            value={toGameId}
-            onChange={(event) => setToGameId(event.target.value)}
-          >
-            {gameOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            disabled={isBusy}
-            onClick={() => onDecide("in", toGameId)}
-          >
-            Mark in
-          </Button>
-          <Button
-            size="sm"
-            disabled={isBusy}
-            onClick={() => onDecide("out", toGameId)}
-          >
-            Mark out
-          </Button>
-        </>
-      )}
-      <Button
-        size="sm"
-        disabled={isBusy}
-        onClick={() => onDecide("dismiss", toGameId)}
-      >
-        Dismiss
-      </Button>
     </div>
   );
 };

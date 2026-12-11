@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { DemoPhone } from "../components/gameDay/DemoPhone.tsx";
 import { GameCard } from "../components/gameDay/GameCard.tsx";
+import { NeedsReview } from "../components/gameDay/NeedsReview.tsx";
 import { HeaderBar } from "../components/Layout.tsx";
 import { countOf, formatGameDate } from "../format.ts";
 import { type Game, type Roster, type Team, trpc } from "../trpc.ts";
@@ -74,7 +75,7 @@ const GameDay = ({
     ...trpc.games.dashboard.queryOptions(),
     refetchInterval: POLL_MS,
   });
-  const games = dashboard.data ?? [];
+  const games = dashboard.data?.games ?? [];
   const shownGameId = openGameId ?? games[0]?.game.id;
   const gameOptions = games.map(({ game }) => ({
     id: game.id,
@@ -92,6 +93,10 @@ const GameDay = ({
         </div>
         <ErrorLine message={dashboard.error?.message} />
         {dashboard.isPending && <p className="text-muted">Loading…</p>}
+        <NeedsReview
+          items={dashboard.data?.reviewItems ?? []}
+          gameOptions={gameOptions}
+        />
         {dashboard.isSuccess && games.length === 0 && (
           <EmptyState
             title="No upcoming games"
@@ -102,7 +107,6 @@ const GameDay = ({
           <GameCard
             key={game.game.id}
             dashboard={game}
-            gameOptions={gameOptions}
             timeZone={team.timeZone}
             isOpen={game.game.id === shownGameId}
             onToggle={() =>
