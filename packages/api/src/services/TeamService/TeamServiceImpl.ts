@@ -15,7 +15,6 @@ import {
   SAMPLE_TEAM_NAME,
 } from "../../sample/sampleTeam.ts";
 import { ServiceError } from "../errors.ts";
-import { fetchTeam } from "../fetchTeam.ts";
 import type {
   Player,
   PlayerDraft,
@@ -119,7 +118,7 @@ export class TeamServiceImpl implements TeamService {
 
   async loadSample(teamId: string): Promise<void> {
     const [team, roster] = await Promise.all([
-      fetchTeam(this.teamRepository, teamId),
+      this.fetchTeam(teamId),
       this.playerRepository.list(teamId),
     ]);
     const missing = missingSamplePlayers(roster);
@@ -175,5 +174,13 @@ export class TeamServiceImpl implements TeamService {
       "CONFLICT",
       `${who} already texts from that number.`,
     );
+  }
+
+  private async fetchTeam(teamId: string): Promise<StoredTeam> {
+    const team = await this.teamRepository.findById(teamId);
+    if (!team) {
+      throw new ServiceError("NOT_FOUND", "Team not found.");
+    }
+    return team;
   }
 }
