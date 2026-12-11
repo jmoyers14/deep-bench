@@ -3,3 +3,5 @@ node_modules
 dist
 docs
 .claude
+# Kept byte-for-byte as the developer specified it (Prettier would lowercase the hex values)
+packages/web/src/styles/theme.css
