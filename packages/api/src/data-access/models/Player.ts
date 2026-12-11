@@ -1,4 +1,5 @@
 import { model, Schema } from "mongoose";
+import { POSITIONS } from "../repositories/PlayerRepository/PlayerRepository.ts";
 
 /** A roster entry, not an account. `phone` is E.164; it's how texts find the player. */
 const playerSchema = new Schema(
@@ -7,7 +8,7 @@ const playerSchema = new Schema(
     name: { type: String, required: true, trim: true },
     nicknames: { type: [String], default: [] },
     phone: { type: String, default: null },
-    position: { type: String, enum: ["F", "D", "G"], required: true },
+    position: { type: String, enum: POSITIONS, required: true },
   },
   { timestamps: true },
 );

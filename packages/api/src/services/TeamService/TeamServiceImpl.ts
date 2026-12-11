@@ -1,13 +1,21 @@
 import { randomBytes } from "node:crypto";
 import { inject, injectable } from "tsyringe";
+import { DuplicateKeyError } from "../../data-access/errors.ts";
 import type { PlayerRepository } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
-import type { TeamRepository } from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
+import type {
+  Team as StoredTeam,
+  TeamRepository,
+} from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
 import {
   PLAYER_REPOSITORY_TOKEN,
   TEAM_REPOSITORY_TOKEN,
 } from "../../data-access/tokens.ts";
-import { SAMPLE_PLAYERS, SAMPLE_TEAM_NAME } from "../../sample/sampleTeam.ts";
+import {
+  missingSamplePlayers,
+  SAMPLE_TEAM_NAME,
+} from "../../sample/sampleTeam.ts";
 import { ServiceError } from "../errors.ts";
+import { fetchTeam } from "../fetchTeam.ts";
 import type {
   Team,
   TeamChanges,
@@ -16,6 +24,12 @@ import type {
 } from "./TeamService.ts";
 
 const WEBHOOK_SECRET_BYTES = 32;
+
+const toTeam = ({ id, name, timeZone }: StoredTeam): Team => ({
+  id,
+  name,
+  timeZone,
+});
 
 @injectable()
 export class TeamServiceImpl implements TeamService {
@@ -26,22 +40,28 @@ export class TeamServiceImpl implements TeamService {
     private readonly playerRepository: PlayerRepository,
   ) {}
 
-  fetchByOwner(ownerUserId: string): Promise<Team | null> {
-    return this.teamRepository.findByOwner(ownerUserId);
+  async fetchByOwner(ownerUserId: string): Promise<Team | null> {
+    const team = await this.teamRepository.findByOwner(ownerUserId);
+    return team ? toTeam(team) : null;
   }
 
   async create(ownerUserId: string, draft: TeamDraft): Promise<Team> {
-    // One team per captain; a repeated create (a double click, a remount) is harmless.
-    const existing = await this.teamRepository.findByOwner(ownerUserId);
-    if (existing) {
-      return existing;
+    // One team per captain, enforced by the unique index on the owner, so a
+    // repeated create (a double click, a remount, two tabs) returns that team.
+    try {
+      const team = await this.teamRepository.create({
+        ownerUserId,
+        name: draft.name.trim(),
+        timeZone: draft.timeZone,
+        webhookSecret: randomBytes(WEBHOOK_SECRET_BYTES).toString("hex"),
+      });
+      return toTeam(team);
+    } catch (error) {
+      if (!(error instanceof DuplicateKeyError)) {
+        throw error;
+      }
+      return this.fetchExisting(ownerUserId);
     }
-    return this.teamRepository.create({
-      ownerUserId,
-      name: draft.name.trim(),
-      timeZone: draft.timeZone,
-      webhookSecret: randomBytes(WEBHOOK_SECRET_BYTES).toString("hex"),
-    });
   }
 
   async update(teamId: string, changes: TeamChanges): Promise<Team> {
@@ -54,36 +74,28 @@ export class TeamServiceImpl implements TeamService {
     if (!team) {
       throw new ServiceError("NOT_FOUND", "Team not found.");
     }
-    return team;
+    return toTeam(team);
   }
 
   async loadSample(teamId: string): Promise<void> {
-    const team = await this.fetchTeam(teamId);
-    await this.addMissingSamplePlayers(teamId);
+    const [team, roster] = await Promise.all([
+      fetchTeam(this.teamRepository, teamId),
+      this.playerRepository.list(teamId),
+    ]);
+    const missing = missingSamplePlayers(roster);
+    if (missing.length > 0) {
+      await this.playerRepository.createMany(teamId, missing);
+    }
     if (team.name === "") {
       await this.teamRepository.update(teamId, { name: SAMPLE_TEAM_NAME });
     }
   }
 
-  private async fetchTeam(teamId: string): Promise<Team> {
-    const team = await this.teamRepository.findById(teamId);
+  private async fetchExisting(ownerUserId: string): Promise<Team> {
+    const team = await this.teamRepository.findByOwner(ownerUserId);
     if (!team) {
-      throw new ServiceError("NOT_FOUND", "Team not found.");
+      throw new ServiceError("CONFLICT", "Couldn't create the team.");
     }
-    return team;
-  }
-
-  // A sample player is "already there" when someone on the roster texts from
-  // their number: the phone is what identifies a player.
-  private async addMissingSamplePlayers(teamId: string): Promise<void> {
-    const roster = await this.playerRepository.list(teamId);
-    const phones = new Set(roster.map((player) => player.phone));
-    const missing = SAMPLE_PLAYERS.filter(
-      (player) => !phones.has(player.phone),
-    );
-    if (missing.length === 0) {
-      return;
-    }
-    await this.playerRepository.createMany(teamId, missing);
+    return toTeam(team);
   }
 }

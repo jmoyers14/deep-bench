@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { DuplicateKeyError } from "../data-access/errors.ts";
 import type {
   Game,
   GameRecord,
@@ -17,8 +18,9 @@ import type {
 } from "../data-access/repositories/TeamRepository/TeamRepository.ts";
 
 /**
- * In-memory repositories for service tests. They filter by `teamId` exactly as
- * the Mongo implementations do, so a scoping test exercises the same contract.
+ * In-memory repositories for service tests. They filter by `teamId` and
+ * enforce the same unique keys as the Mongo implementations, so a test
+ * exercises the same contract.
  */
 const newId = () => new Types.ObjectId().toHexString();
 
@@ -34,6 +36,9 @@ export class FakeTeamRepository implements TeamRepository {
   }
 
   async create(record: TeamRecord) {
+    if (await this.findByOwner(record.ownerUserId)) {
+      throw new DuplicateKeyError();
+    }
     const team = { id: newId(), ...record };
     this.teams.push(team);
     return team;
@@ -57,6 +62,13 @@ export class FakePlayerRepository implements PlayerRepository {
   }
 
   async create(teamId: string, record: PlayerRecord) {
+    const roster = await this.list(teamId);
+    if (
+      record.phone &&
+      roster.some((player) => player.phone === record.phone)
+    ) {
+      throw new DuplicateKeyError();
+    }
     const player = { id: newId(), teamId, ...record };
     this.players.push(player);
     return player;
@@ -88,6 +100,14 @@ export class FakeGameRepository implements GameRepository {
   }
 
   async create(teamId: string, record: GameRecord) {
+    const games = await this.list(teamId);
+    if (
+      games.some(
+        (game) => game.startsAt.getTime() === record.startsAt.getTime(),
+      )
+    ) {
+      throw new DuplicateKeyError();
+    }
     const game = { id: newId(), teamId, ...record };
     this.games.push(game);
     return game;

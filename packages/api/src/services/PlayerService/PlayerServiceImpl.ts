@@ -1,7 +1,8 @@
 import { inject, injectable } from "tsyringe";
+import { DuplicateKeyError } from "../../data-access/errors.ts";
 import type { PlayerRepository } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import { PLAYER_REPOSITORY_TOKEN } from "../../data-access/tokens.ts";
-import { SAMPLE_PLAYERS } from "../../sample/sampleTeam.ts";
+import { missingSamplePlayers } from "../../sample/sampleTeam.ts";
 import { ServiceError } from "../errors.ts";
 import type {
   Player,
@@ -21,11 +22,10 @@ export class PlayerServiceImpl implements PlayerService {
 
   async list(teamId: string): Promise<Roster> {
     const players = await this.playerRepository.list(teamId);
-    const phones = new Set(players.map((player) => player.phone));
-    const isSampleLoaded = SAMPLE_PLAYERS.every((player) =>
-      phones.has(player.phone),
-    );
-    return { players, isSampleLoaded };
+    return {
+      players,
+      isSampleLoaded: missingSamplePlayers(players).length === 0,
+    };
   }
 
   async create(teamId: string, draft: PlayerDraft): Promise<Player> {
@@ -34,13 +34,19 @@ export class PlayerServiceImpl implements PlayerService {
       throw new ServiceError("BAD_REQUEST", "Enter the teammate's name.");
     }
     const phone = this.normalizePhone(draft.phone);
-    await this.assertPhoneIsFree(teamId, phone);
-    return this.playerRepository.create(teamId, {
-      name,
-      nicknames: [],
-      position: draft.position,
-      phone,
-    });
+    try {
+      return await this.playerRepository.create(teamId, {
+        name,
+        nicknames: [],
+        position: draft.position,
+        phone,
+      });
+    } catch (error) {
+      if (error instanceof DuplicateKeyError) {
+        throw await this.phoneTakenError(teamId, phone);
+      }
+      throw error;
+    }
   }
 
   async remove(teamId: string, playerId: string): Promise<void> {
@@ -73,20 +79,18 @@ export class PlayerServiceImpl implements PlayerService {
     );
   }
 
-  private async assertPhoneIsFree(
+  // The unique index already refused the write; naming the teammate who has
+  // the number tells the captain what to fix.
+  private async phoneTakenError(
     teamId: string,
     phone: string | null,
-  ): Promise<void> {
-    if (phone === null) {
-      return;
-    }
+  ): Promise<ServiceError> {
     const players = await this.playerRepository.list(teamId);
     const owner = players.find((player) => player.phone === phone);
-    if (owner) {
-      throw new ServiceError(
-        "CONFLICT",
-        `${owner.name} already texts from that number.`,
-      );
-    }
+    const who = owner?.name ?? "Someone on the roster";
+    return new ServiceError(
+      "CONFLICT",
+      `${who} already texts from that number.`,
+    );
   }
 }

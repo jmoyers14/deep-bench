@@ -1,13 +1,11 @@
 import { inject, injectable } from "tsyringe";
+import { DuplicateKeyError } from "../../data-access/errors.ts";
 import type {
   Game,
   GameRecord,
   GameRepository,
 } from "../../data-access/repositories/GameRepository/GameRepository.ts";
-import type {
-  Team,
-  TeamRepository,
-} from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
+import type { TeamRepository } from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
 import {
   GAME_REPOSITORY_TOKEN,
   TEAM_REPOSITORY_TOKEN,
@@ -16,6 +14,7 @@ import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
+import { fetchTeam } from "../fetchTeam.ts";
 import type { GameDraft, GameService, Schedule } from "./GameService.ts";
 
 @injectable()
@@ -30,11 +29,9 @@ export class GameServiceImpl implements GameService {
   ) {}
 
   async list(teamId: string): Promise<Schedule> {
-    const team = await this.fetchTeam(teamId);
-    const games = await this.gameRepository.list(teamId);
-    const sample = buildSampleSchedule(this.clock.now(), team.timeZone);
-    const isSampleLoaded = this.missingFrom(games, sample).length === 0;
-    return { games, isSampleLoaded };
+    const { games, missingSample } =
+      await this.fetchGamesAndMissingSample(teamId);
+    return { games, isSampleLoaded: missingSample.length === 0 };
   }
 
   async create(teamId: string, draft: GameDraft): Promise<Game> {
@@ -42,16 +39,23 @@ export class GameServiceImpl implements GameService {
     if (opponent === "") {
       throw new ServiceError("BAD_REQUEST", "Enter the opponent.");
     }
-    const team = await this.fetchTeam(teamId);
+    const team = await fetchTeam(this.teamRepository, teamId);
     const startsAt = instantAt(draft.date, draft.time, team.timeZone);
-    const games = await this.gameRepository.list(teamId);
-    if (games.some((game) => game.startsAt.getTime() === startsAt.getTime())) {
-      throw new ServiceError(
-        "CONFLICT",
-        "There's already a game at that date and time.",
-      );
+    try {
+      return await this.gameRepository.create(teamId, {
+        startsAt,
+        opponent,
+        rink: "",
+      });
+    } catch (error) {
+      if (error instanceof DuplicateKeyError) {
+        throw new ServiceError(
+          "CONFLICT",
+          "There's already a game at that date and time.",
+        );
+      }
+      throw error;
     }
-    return this.gameRepository.create(teamId, { startsAt, opponent, rink: "" });
   }
 
   async remove(teamId: string, gameId: string): Promise<void> {
@@ -62,28 +66,27 @@ export class GameServiceImpl implements GameService {
   }
 
   async loadSample(teamId: string): Promise<void> {
-    const team = await this.fetchTeam(teamId);
-    const games = await this.gameRepository.list(teamId);
-    const sample = buildSampleSchedule(this.clock.now(), team.timeZone);
-    const missing = this.missingFrom(games, sample);
-    if (missing.length === 0) {
+    const { missingSample } = await this.fetchGamesAndMissingSample(teamId);
+    if (missingSample.length === 0) {
       return;
     }
-    await this.gameRepository.createMany(teamId, missing);
-  }
-
-  private async fetchTeam(teamId: string): Promise<Team> {
-    const team = await this.teamRepository.findById(teamId);
-    if (!team) {
-      throw new ServiceError("NOT_FOUND", "Team not found.");
-    }
-    return team;
+    await this.gameRepository.createMany(teamId, missingSample);
   }
 
   // A team plays one game at a time, so a sample game whose start time is
   // already taken (by it or by a hand-added game) counts as present.
-  private missingFrom(games: Game[], sample: GameRecord[]): GameRecord[] {
+  private async fetchGamesAndMissingSample(
+    teamId: string,
+  ): Promise<{ games: Game[]; missingSample: GameRecord[] }> {
+    const [team, games] = await Promise.all([
+      fetchTeam(this.teamRepository, teamId),
+      this.gameRepository.list(teamId),
+    ]);
     const taken = new Set(games.map((game) => game.startsAt.getTime()));
-    return sample.filter((game) => !taken.has(game.startsAt.getTime()));
+    const sample = buildSampleSchedule(this.clock.now(), team.timeZone);
+    const missingSample = sample.filter(
+      (game) => !taken.has(game.startsAt.getTime()),
+    );
+    return { games, missingSample };
   }
 }

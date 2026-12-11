@@ -62,3 +62,15 @@ export const SAMPLE_PLAYERS: PlayerRecord[] = [
     phone: "+17605550112",
   },
 ];
+
+/**
+ * The sample players not on the roster yet. A sample player is "already there"
+ * when someone on the roster texts from their number: the phone is what
+ * identifies a player.
+ */
+export const missingSamplePlayers = (
+  roster: { phone: string | null }[],
+): PlayerRecord[] => {
+  const phones = new Set(roster.map((player) => player.phone));
+  return SAMPLE_PLAYERS.filter((player) => !phones.has(player.phone));
+};

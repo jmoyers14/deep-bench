@@ -1,10 +1,8 @@
-export type TimeZone = string;
-
 export interface Team {
   id: string;
   ownerUserId: string;
   name: string;
-  timeZone: TimeZone;
+  timeZone: string;
   webhookSecret: string;
 }
 
@@ -12,7 +10,7 @@ export type TeamRecord = Omit<Team, "id">;
 
 export interface TeamChanges {
   name?: string;
-  timeZone?: TimeZone;
+  timeZone?: string;
 }
 
 /**
@@ -22,6 +20,7 @@ export interface TeamChanges {
 export interface TeamRepository {
   findByOwner(ownerUserId: string): Promise<Team | null>;
   findById(teamId: string): Promise<Team | null>;
+  /** Throws DuplicateKeyError when the owner already has a team. */
   create(record: TeamRecord): Promise<Team>;
   update(teamId: string, changes: TeamChanges): Promise<Team | null>;
 }

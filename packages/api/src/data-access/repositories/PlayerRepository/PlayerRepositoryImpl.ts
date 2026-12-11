@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 import { injectable } from "tsyringe";
+import { rethrowDuplicateKey } from "../../errors.ts";
 import { isObjectId, toId } from "../../ids.ts";
 import { PlayerModel } from "../../models/Player.ts";
 import type {
@@ -29,7 +30,9 @@ export class PlayerRepositoryImpl implements PlayerRepository {
   }
 
   async create(teamId: string, record: PlayerRecord): Promise<Player> {
-    const doc = await PlayerModel.create({ teamId, ...record });
+    const doc = await PlayerModel.create({ teamId, ...record }).catch(
+      rethrowDuplicateKey,
+    );
     return toPlayer(doc.toObject() as PlayerDoc);
   }
 

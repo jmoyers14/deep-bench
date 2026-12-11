@@ -10,8 +10,16 @@ export type WallTime = string;
 
 const MS_PER_MINUTE = 60_000;
 
-const partsIn = (instant: Date, timeZone: string) => {
-  const parts = new Intl.DateTimeFormat("en-US", {
+// Building a formatter is the costly part of Intl, and the sample schedule
+// needs about twenty lookups per request, so keep one per zone.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+const formatterFor = (timeZone: string): Intl.DateTimeFormat => {
+  const cached = formatters.get(timeZone);
+  if (cached) {
+    return cached;
+  }
+  const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",
@@ -19,7 +27,13 @@ const partsIn = (instant: Date, timeZone: string) => {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-  }).formatToParts(instant);
+  });
+  formatters.set(timeZone, formatter);
+  return formatter;
+};
+
+const partsIn = (instant: Date, timeZone: string) => {
+  const parts = formatterFor(timeZone).formatToParts(instant);
   const valueOf = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value);
   return {

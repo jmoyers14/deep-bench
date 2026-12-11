@@ -1,9 +1,16 @@
-import type {
-  Team,
-  TeamChanges,
-} from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
+import type { TeamChanges } from "../../data-access/repositories/TeamRepository/TeamRepository.ts";
 
-export type { Team, TeamChanges };
+export type { TeamChanges };
+
+/**
+ * The team as every edge sees it. The webhook secret is left out on purpose:
+ * only the services that verify signatures read it, from the repository.
+ */
+export interface Team {
+  id: string;
+  name: string;
+  timeZone: string;
+}
 
 export interface TeamDraft {
   name: string;

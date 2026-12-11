@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { POSITIONS } from "../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import { router, teamProcedure } from "../trpc.ts";
 import { objectId } from "./validators.ts";
 
@@ -11,7 +12,7 @@ export const playersRouter = router({
     .input(
       z.object({
         name: z.string().max(80),
-        position: z.enum(["F", "D", "G"]),
+        position: z.enum(POSITIONS),
         phone: z.string().max(32).nullable(),
       }),
     )

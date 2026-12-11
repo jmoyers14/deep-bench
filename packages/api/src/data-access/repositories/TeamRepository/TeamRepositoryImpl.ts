@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 import { injectable } from "tsyringe";
+import { rethrowDuplicateKey } from "../../errors.ts";
 import { isObjectId, toId } from "../../ids.ts";
 import { TeamModel } from "../../models/Team.ts";
 import type {
@@ -41,7 +42,7 @@ export class TeamRepositoryImpl implements TeamRepository {
   }
 
   async create(record: TeamRecord): Promise<Team> {
-    const doc = await TeamModel.create(record);
+    const doc = await TeamModel.create(record).catch(rethrowDuplicateKey);
     return toTeam(doc.toObject() as TeamDoc);
   }
 

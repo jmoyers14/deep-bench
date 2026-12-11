@@ -98,20 +98,4 @@ describe("TeamService.create", () => {
     expect(second.id).toBe(first.id);
     expect(second.name).toBe("First");
   });
-
-  test("each team gets its own webhook secret", async () => {
-    const { teamService } = buildServices();
-
-    const a = await teamService.create("user_a", {
-      name: "",
-      timeZone: PACIFIC,
-    });
-    const b = await teamService.create("user_b", {
-      name: "",
-      timeZone: PACIFIC,
-    });
-
-    expect(a.webhookSecret).toHaveLength(64);
-    expect(a.webhookSecret).not.toBe(b.webhookSecret);
-  });
 });
