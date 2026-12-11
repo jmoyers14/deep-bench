@@ -33,7 +33,7 @@ const messageSchema = new Schema(
     from: { type: String, required: true },
     body: { type: String, default: "" },
     receivedAt: { type: Date, required: true },
-    providerMessageId: { type: String, required: true, unique: true },
+    providerMessageId: { type: String, required: true },
     classification: { type: classificationSchema, default: null },
     outcome: {
       type: String,
@@ -45,6 +45,8 @@ const messageSchema = new Schema(
   { timestamps: true },
 );
 
+// Per team, so one team's deliveries can never collide with another's.
+messageSchema.index({ teamId: 1, providerMessageId: 1 }, { unique: true });
 messageSchema.index({ teamId: 1, outcome: 1, resolvedAt: 1, receivedAt: 1 });
 messageSchema.index({ teamId: 1, playerId: 1, receivedAt: -1 });
 

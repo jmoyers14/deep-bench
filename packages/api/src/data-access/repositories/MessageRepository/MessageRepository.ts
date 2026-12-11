@@ -49,7 +49,7 @@ export type MessageChanges = Partial<
 
 /** Persistence for inbound texts. Every method takes `teamId` first and filters by it. */
 export interface MessageRepository {
-  /** Returns null when a message with that provider id is already stored. */
+  /** Returns null when the team already has a message with that provider id. */
   createOnce(teamId: string, record: MessageRecord): Promise<Message | null>;
   findById(teamId: string, messageId: string): Promise<Message | null>;
   update(

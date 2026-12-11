@@ -652,6 +652,25 @@ describe("MessageService: team scoping", () => {
     return { ...context, teamB, playerB };
   };
 
+  test("the same provider message id is stored separately for each team", async () => {
+    const { messageService, signedDelivery, teamB, storedMessages } =
+      await twoTeams();
+
+    await messageService.receive(
+      signedDelivery(AVERMAN, "in", { messageSid: "SM-shared" }),
+    );
+    await messageService.receive(
+      signedDelivery("+17605550150", "in", {
+        messageSid: "SM-shared",
+        teamId: teamB.id,
+        secret: "secret-b",
+      }),
+    );
+
+    expect(storedMessages().map((message) => message.teamId)).toHaveLength(2);
+    expect(storedMessages()[1].teamId).toBe(teamB.id);
+  });
+
   test("a delivery signed with another team's secret is rejected", async () => {
     const { messageService, signedDelivery, storedMessages } = await twoTeams();
 
