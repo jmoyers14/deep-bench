@@ -6,9 +6,11 @@
     "dev": "bun --env-file=../../.env --watch src/index.ts",
     "start": "bun run src/index.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval:classifier": "bun --env-file=../../.env scripts/evalClassifier.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@clerk/backend": "^3.6.1",
     "@trpc/server": "11.19.0",
     "mongoose": "9.7.0",

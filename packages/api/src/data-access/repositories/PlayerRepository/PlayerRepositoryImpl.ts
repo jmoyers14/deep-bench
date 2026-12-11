@@ -29,6 +29,25 @@ export class PlayerRepositoryImpl implements PlayerRepository {
     return docs.map(toPlayer);
   }
 
+  async findById(teamId: string, playerId: string): Promise<Player | null> {
+    if (!isObjectId(playerId)) {
+      return null;
+    }
+    const doc = await PlayerModel.findOne({
+      _id: playerId,
+      teamId,
+    }).lean<PlayerDoc | null>();
+    return doc ? toPlayer(doc) : null;
+  }
+
+  async findByPhone(teamId: string, phone: string): Promise<Player | null> {
+    const doc = await PlayerModel.findOne({
+      teamId,
+      phone,
+    }).lean<PlayerDoc | null>();
+    return doc ? toPlayer(doc) : null;
+  }
+
   async create(teamId: string, record: PlayerRecord): Promise<Player> {
     const doc = await PlayerModel.create({ teamId, ...record }).catch(
       rethrowDuplicateKey,

@@ -11,7 +11,9 @@ import {
 } from "./data-access/databaseConfig.ts";
 import { rootLogger } from "./logging/pinoLogger.ts";
 import { appRouter } from "./router.ts";
-import { container } from "./services/index.ts";
+import { container, MESSAGE_SERVICE_TOKEN } from "./services/index.ts";
+import type { MessageService } from "./services/MessageService/MessageService.ts";
+import { handleSmsWebhook } from "./webhooks/smsWebhook.ts";
 
 const TRPC_ENDPOINT = "/trpc";
 
@@ -30,6 +32,9 @@ const main = async (): Promise<void> => {
   rootLogger.info("connected to MongoDB");
 
   const corsHeaders = corsHeadersFor(webUrl);
+  const messageService = container.resolve<MessageService>(
+    MESSAGE_SERVICE_TOKEN,
+  );
 
   const handleTrpc = (req: Request): Promise<Response> | Response => {
     // tRPC answers OPTIONS with 405, so the CORS preflight is handled here.
@@ -61,6 +66,10 @@ const main = async (): Promise<void> => {
     routes: {
       "/health": new Response("ok"),
       [`${TRPC_ENDPOINT}/*`]: handleTrpc,
+      "/webhooks/sms/:teamId": {
+        POST: (req) =>
+          handleSmsWebhook(req, req.params.teamId, messageService, rootLogger),
+      },
     },
     fetch: () => new Response("Not found", { status: 404 }),
   });
