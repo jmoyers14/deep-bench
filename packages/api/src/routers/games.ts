@@ -33,6 +33,29 @@ export const gamesRouter = router({
       return toGameView(game);
     }),
 
+  createMany: teamProcedure
+    .input(
+      z.object({
+        games: z
+          .array(
+            z.object({
+              date: calendarDate(),
+              time: wallTime(),
+              opponent: z.string().max(80),
+              rink: z.string().max(80),
+            }),
+          )
+          .max(200),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const games = await ctx.services.gameService.createMany(
+        ctx.teamId,
+        input.games,
+      );
+      return games.map(toGameView);
+    }),
+
   remove: teamProcedure
     .input(z.object({ gameId: objectId() }))
     .mutation(({ ctx, input }) =>
