@@ -73,4 +73,11 @@ describe("threadTagCopyFor", () => {
       }),
     ).toEqual({ label: "Needs review · Hedged", tone: "review" });
   });
+
+  test("a text a newer one overrode says the newer status was kept", () => {
+    expect(threadTagCopyFor({ outcome: "superseded" })).toEqual({
+      label: "Kept newer status",
+      tone: "plain",
+    });
+  });
 });
