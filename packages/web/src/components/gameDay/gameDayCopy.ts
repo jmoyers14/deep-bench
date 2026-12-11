@@ -45,17 +45,41 @@ export const readinessCopyFor = (readiness: Readiness): ReadinessCopy => {
       return {
         chip: "Waiting",
         title: `Waiting — ${countOf(readiness.skatersIn, "skater")}${readiness.hasGoalie ? " + goalie" : ", no goalie yet"}`,
-        detail: "Need a goalie and at least 4 skaters to play.",
+        detail: missingDetailFor({
+          needsGoalie: !readiness.hasGoalie,
+          needsSkaters: readiness.skatersIn < MIN_SKATERS,
+        }),
         tone: "review",
       };
     case "cant_play":
       return {
         chip: "Can't play",
         title: `Can't play — ${cantPlayReasonFor(readiness)}`,
-        detail: "Need a goalie and at least 4 skaters to play.",
+        detail: missingDetailFor({
+          needsGoalie: readiness.isOutOfGoalies,
+          needsSkaters: readiness.isOutOfSkaters,
+        }),
         tone: "danger",
       };
   }
+};
+
+/** The fewest skaters a game can be played with (the API's readiness rule, docs/sample-data.md). */
+const MIN_SKATERS = 4;
+
+const missingDetailFor = ({
+  needsGoalie,
+  needsSkaters,
+}: {
+  needsGoalie: boolean;
+  needsSkaters: boolean;
+}): string => {
+  if (needsGoalie && needsSkaters) {
+    return `Need a goalie and at least ${MIN_SKATERS} skaters to play.`;
+  }
+  return needsGoalie
+    ? "Need a goalie to play."
+    : `Need at least ${MIN_SKATERS} skaters to play.`;
 };
 
 const cantPlayReasonFor = ({

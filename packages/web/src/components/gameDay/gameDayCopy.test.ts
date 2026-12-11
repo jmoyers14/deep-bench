@@ -51,6 +51,33 @@ describe("readinessCopyFor", () => {
         .title,
     ).toBe("Waiting — 2 skaters + goalie");
   });
+
+  test("waiting's detail names only what's missing: the goalie, the skaters, or both", () => {
+    const detailFor = (skatersIn: number, hasGoalie: boolean) =>
+      readinessCopyFor({ state: "waiting", skatersIn, hasGoalie }).detail;
+
+    expect(detailFor(2, true)).toBe("Need at least 4 skaters to play.");
+    expect(detailFor(5, false)).toBe("Need a goalie to play.");
+    expect(detailFor(1, false)).toBe(
+      "Need a goalie and at least 4 skaters to play.",
+    );
+  });
+
+  test("can't play's detail names only what's missing: the goalie, the skaters, or both", () => {
+    const detailFor = (isOutOfGoalies: boolean, isOutOfSkaters: boolean) =>
+      readinessCopyFor({
+        state: "cant_play",
+        skatersIn: 2,
+        isOutOfGoalies,
+        isOutOfSkaters,
+      }).detail;
+
+    expect(detailFor(false, true)).toBe("Need at least 4 skaters to play.");
+    expect(detailFor(true, false)).toBe("Need a goalie to play.");
+    expect(detailFor(true, true)).toBe(
+      "Need a goalie and at least 4 skaters to play.",
+    );
+  });
 });
 
 describe("threadTagCopyFor", () => {
