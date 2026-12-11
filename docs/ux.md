@@ -146,7 +146,7 @@ reply to its suggested game, so that game isn't "No replies yet".
     **Kept newer status** (plain: a clear text a newer one from the same
     player already overrode).
 - A text box and send button; Enter sends. The thread scrolls to the newest.
-- **Play Monday's group chat** sends the 14 scripted texts about a second
+- **Play Monday's group chat** sends the 17 scripted texts about a second
   apart, opens the Monday game, and shows "Playing…" until done. It is enabled
   only when both the sample team and the sample schedule are loaded, with a
   one-line note saying so otherwise. It always targets the sample's Monday game,
@@ -171,8 +171,8 @@ came in. The first reply of the week never sounds an alarm.
 | Nobody has replied | No replies yet | No replies yet | Need a goalie and 6 skaters to be ready. | gray |
 | Ready | Ready | Ready — 7 skaters + goalie | Enough for a full bench. | green |
 | Short | Short | Short — 5 skaters | Need 1 more for a full bench. | red soft |
-| Waiting | Waiting | Waiting — 1 skater, no goalie yet / Waiting — 2 skaters + goalie | Need a goalie and at least 4 skaters to play. | amber |
-| Can't play | Can't play | Can't play — no goalie / 1 skater / no goalie, 2 skaters | Need a goalie and at least 4 skaters to play. | red fill |
+| Waiting | Waiting | Waiting — 1 skater, no goalie yet / Waiting — 2 skaters + goalie | What's missing: Need a goalie to play. / Need at least 4 skaters to play. / Need a goalie and at least 4 skaters to play. | amber |
+| Can't play | Can't play | Can't play — no goalie / 1 skater / no goalie, 2 skaters | What's missing, worded as for Waiting | red fill |
 
 | Player status | Pill |
 |---|---|

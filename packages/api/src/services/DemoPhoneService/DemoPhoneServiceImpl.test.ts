@@ -200,7 +200,7 @@ describe("DemoPhoneService.send", () => {
 });
 
 describe("DemoPhoneService.playGroupChat", () => {
-  test("sends the fourteen scripted texts in order through the webhook", async () => {
+  test("sends every scripted text in order through the webhook", async () => {
     const { demoPhoneService, smsWebhookClient, teamA } = await setUp();
 
     await demoPhoneService.playGroupChat(teamA.id);
