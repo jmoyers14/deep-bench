@@ -25,7 +25,7 @@ export interface GroupChatMessage {
   expected: ExpectedReading;
 }
 
-const UNKNOWN_NUMBER = "+17605550150";
+const UNKNOWN_NUMBER = "+17605550199";
 
 const availability = (
   status: ReadStatus | "any",

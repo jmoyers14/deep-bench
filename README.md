@@ -60,6 +60,18 @@ conventions.
   game specifically. They differ only when a hand-added game is sooner, and
   then the replay's "no game named" texts default to that game anyway.
 
+- **The pipeline runs inline in the webhook request**, not from a queue. The
+  message is stored (in review) before the model call, so nothing is lost if
+  it fails, but a slow model call holds the provider's request open.
+- **A text's time is when the webhook received it.** The JSON body carries no
+  provider timestamp, so ordering uses receipt time.
+- **Clearing a status deletes the row**, so it forgets when it was cleared: a
+  text older than the clear, processed after it, can set the status again.
+- **Unknown numbers can only be dismissed from review**, not added to the
+  roster from there; the captain adds the teammate on the roster screen.
+- **The eval is the 14 replay messages, run by hand** (`bun run
+  eval:classifier`), not in CI, since it calls the real model.
+
 ## A note on `docs/`
 
 The `docs/` folder (architecture, coding style, sample data, review prompt) was
