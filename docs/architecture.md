@@ -67,10 +67,10 @@ service earns its place with rules of its own.
 | Service | Public methods | Called by |
 |---|---|---|
 | `TeamService` | `fetchByOwner`, `create`, `update`; the roster: `fetchRoster` (with whether the sample team is loaded), `addPlayer`, `removePlayer`; `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner`; MCP `get_roster` |
-| `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
+| `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`, `fetchDashboard` (each game still to play: availability, evidence, review items, counts, readiness); later `listUpcoming` | tRPC; MCP `list_upcoming_games`, `get_game` |
 | `AvailabilityService` | `set` (owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
 | `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` | webhook; tRPC; MCP `list_review_queue` |
-| `DemoPhoneService` | `send`, `playGroupChat` (sign and POST to the webhook) | tRPC |
+| `DemoPhoneService` | `listThread` (the team line's stored texts and what code did with each), `send`, `playGroupChat` (sign and POST to the webhook through the `SmsWebhookClient` port), `reset` (clears the team's messages and availability) | tRPC |
 
 The webhook edge passes the raw body and signature header to
 `messageService.receive`, so the webhook secret never leaves the services
