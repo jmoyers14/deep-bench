@@ -49,8 +49,7 @@ export const DemoPhone = ({
           >
             {players.map((player) => (
               <option key={player.id} value={player.id}>
-                {player.name}
-                {player.position === "G" ? " (G)" : ""}
+                {player.name} ({player.position})
               </option>
             ))}
             <option value={UNKNOWN_SENDER}>
