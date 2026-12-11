@@ -1,0 +1,49 @@
+import { model, Schema } from "mongoose";
+
+/** What the model read in a message, plus what the call cost. */
+const classificationSchema = new Schema(
+  {
+    intent: {
+      type: String,
+      enum: ["availability", "sub_offer", "question", "chatter"],
+      required: true,
+    },
+    gameId: { type: Schema.Types.ObjectId, default: null },
+    status: { type: String, enum: ["in", "out", "maybe", null], default: null },
+    certainty: { type: String, enum: ["clear", "ambiguous"], required: true },
+    evidence: { type: String, default: "" },
+    model: { type: String, required: true },
+    inputTokens: { type: Number, required: true },
+    outputTokens: { type: Number, required: true },
+    latencyMs: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
+/**
+ * Every inbound text, kept whether or not it changed anything. The provider's
+ * id makes a repeated delivery a no-op.
+ */
+const messageSchema = new Schema(
+  {
+    teamId: { type: Schema.Types.ObjectId, required: true },
+    playerId: { type: Schema.Types.ObjectId, default: null },
+    from: { type: String, required: true },
+    body: { type: String, default: "" },
+    receivedAt: { type: Date, required: true },
+    providerMessageId: { type: String, required: true, unique: true },
+    classification: { type: classificationSchema, default: null },
+    outcome: {
+      type: String,
+      enum: ["applied", "review", "ignored"],
+      required: true,
+    },
+    resolvedAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+
+messageSchema.index({ teamId: 1, outcome: 1, resolvedAt: 1, receivedAt: 1 });
+messageSchema.index({ teamId: 1, playerId: 1, receivedAt: -1 });
+
+export const MessageModel = model("Message", messageSchema);

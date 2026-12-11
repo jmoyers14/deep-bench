@@ -12,6 +12,7 @@ export type GameRecord = Omit<Game, "id" | "teamId">;
 export interface GameRepository {
   /** Soonest first. */
   list(teamId: string): Promise<Game[]>;
+  findById(teamId: string, gameId: string): Promise<Game | null>;
   /** Throws DuplicateKeyError when the team already has a game at that instant. */
   create(teamId: string, record: GameRecord): Promise<Game>;
   createMany(teamId: string, records: GameRecord[]): Promise<Game[]>;

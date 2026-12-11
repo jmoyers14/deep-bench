@@ -24,6 +24,17 @@ export class GameRepositoryImpl implements GameRepository {
     return docs.map(toGame);
   }
 
+  async findById(teamId: string, gameId: string): Promise<Game | null> {
+    if (!isObjectId(gameId)) {
+      return null;
+    }
+    const doc = await GameModel.findOne({
+      _id: gameId,
+      teamId,
+    }).lean<GameDoc | null>();
+    return doc ? toGame(doc) : null;
+  }
+
   async create(teamId: string, record: GameRecord): Promise<Game> {
     const doc = await GameModel.create({ teamId, ...record }).catch(
       rethrowDuplicateKey,
