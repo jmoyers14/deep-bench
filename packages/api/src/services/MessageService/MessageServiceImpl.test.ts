@@ -526,8 +526,11 @@ describe("MessageService.resolve", () => {
     const { messageService, team, averman, games, statusOf, messageId } =
       await reviewSetUp();
 
-    await messageService.resolve(team.id, messageId, { decision: "in" });
+    const result = await messageService.resolve(team.id, messageId, {
+      decision: "in",
+    });
 
+    expect(result).toEqual({ isApplied: true });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({
       status: "in",
       source: "sms",
@@ -579,7 +582,7 @@ describe("MessageService.resolve", () => {
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
 
-  test("approving an older message doesn't override a newer text", async () => {
+  test("approving an older message doesn't override a newer text, and says so", async () => {
     const {
       messageService,
       team,
@@ -595,8 +598,11 @@ describe("MessageService.resolve", () => {
     replyWith(reading({ status: "out" }));
     await messageService.receive(signedDelivery(AVERMAN, "out"));
 
-    await messageService.resolve(team.id, messageId, { decision: "in" });
+    const result = await messageService.resolve(team.id, messageId, {
+      decision: "in",
+    });
 
+    expect(result).toEqual({ isApplied: false });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({ status: "out" });
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });

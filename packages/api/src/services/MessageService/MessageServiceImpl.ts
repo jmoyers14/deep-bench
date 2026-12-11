@@ -116,7 +116,7 @@ export class MessageServiceImpl implements MessageService {
     teamId: string,
     messageId: string,
     { decision, gameId }: ReviewResolution,
-  ): Promise<void> {
+  ): Promise<{ isApplied: boolean }> {
     const message = await this.messageRepository.findById(teamId, messageId);
     if (!message) {
       throw new ServiceError("NOT_FOUND", "Message not found.");
@@ -128,14 +128,15 @@ export class MessageServiceImpl implements MessageService {
       );
     }
     if (message.resolvedAt) {
-      return;
+      return { isApplied: false }; // already handled, e.g. a double click
     }
-    if (decision !== "dismiss") {
-      await this.applyReviewDecision(message, decision, gameId);
-    }
+    const isApplied =
+      decision !== "dismiss" &&
+      (await this.applyReviewDecision(message, decision, gameId));
     await this.messageRepository.update(teamId, messageId, {
       resolvedAt: this.clock.now(),
     });
+    return { isApplied };
   }
 
   // Runs before any other work: nothing is parsed, stored or read for a
@@ -324,7 +325,7 @@ export class MessageServiceImpl implements MessageService {
     message: Message,
     status: "in" | "out",
     chosenGameId: string | undefined,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const gameId = chosenGameId ?? message.gameId;
     if (!message.playerId) {
       throw new ServiceError(
@@ -337,7 +338,7 @@ export class MessageServiceImpl implements MessageService {
     }
     // set() checks the game is this team's, so a chosen id can't reach
     // another team's schedule.
-    await this.availabilityService.set(message.teamId, {
+    return this.availabilityService.set(message.teamId, {
       gameId,
       playerId: message.playerId,
       status,

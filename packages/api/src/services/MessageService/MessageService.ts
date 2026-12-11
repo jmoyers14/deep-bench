@@ -59,11 +59,13 @@ export interface MessageService {
    * Clears a message from the review queue. "in" or "out" first applies that
    * status to the message's player, for the chosen game or else the
    * message's, as that message (so a newer text still wins); "dismiss" only
-   * clears it.
+   * clears it. The item leaves the queue either way; `isApplied` is false
+   * when a status said later was kept (and for "dismiss", which applies none),
+   * so the captain can be told.
    */
   resolve(
     teamId: string,
     messageId: string,
     resolution: ReviewResolution,
-  ): Promise<void>;
+  ): Promise<{ isApplied: boolean }>;
 }
