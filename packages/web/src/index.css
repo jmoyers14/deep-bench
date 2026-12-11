@@ -1,1 +1,18 @@
 @import "tailwindcss";
+@import "./styles/theme.css";
+
+@layer base {
+  body {
+    background-color: var(--color-app);
+    color: var(--color-body);
+  }
+}
+
+/* Shared so every title and focusable control stays in step with the Design rules */
+@utility display-title {
+  @apply font-display font-medium tracking-wide text-heading uppercase;
+}
+
+@utility focus-ring {
+  @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+}

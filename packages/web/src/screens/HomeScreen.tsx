@@ -8,19 +8,19 @@ export const HomeScreen = () => {
   return (
     <main className="mx-auto max-w-2xl p-6">
       <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Deep Bench</h1>
+        <h1 className="display-title text-3xl">Deep Bench</h1>
         <UserButton />
       </header>
-      {me.isPending && <p className="text-slate-500">Loading…</p>}
+      {me.isPending && <p className="text-muted">Loading…</p>}
       {me.isError && (
-        <p className="text-red-600">
+        <p className="text-short-ink">
           Couldn't reach the API: {me.error.message}
         </p>
       )}
       {me.data && (
         <p>
           Signed in as{" "}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5">
+          <code className="rounded border border-line bg-card px-1.5 py-0.5 text-heading">
             {me.data.userId}
           </code>
         </p>

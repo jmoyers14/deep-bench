@@ -1,0 +1,102 @@
+/* theme.css: Deep Bench design tokens (Tailwind CSS v4).
+ * Home Navy primary, navy-tinted grays. Light mode only.
+ * Display font: Barlow Condensed. Body font: Barlow.
+ */
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+
+@theme {
+  --color-*: initial;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* primary: Home Navy (white text passes on 500 at 6.3:1) */
+  --color-primary-50: #F2F5FD;
+  --color-primary-100: #E5EBFB;
+  --color-primary-200: #C2D1F5;
+  --color-primary-300: #90ABEA;
+  --color-primary-400: #577FDB;
+  --color-primary-500: #2D5AC3;
+  --color-primary-600: #234AA4;
+  --color-primary-700: #1A3A84;
+  --color-primary-800: #122B63;
+  --color-primary-900: #0C1D45;
+
+  /* gray: tinted with the primary hue */
+  --color-gray-50: #F9FAFA;
+  --color-gray-100: #F1F2F3;
+  --color-gray-200: #E0E2E6;
+  --color-gray-300: #C7CAD1;
+  --color-gray-400: #9BA0AC;
+  --color-gray-500: #6F7686;
+  --color-gray-600: #545C6E;
+  --color-gray-700: #3E4451;
+  --color-gray-800: #2A2E37;
+  --color-gray-900: #1B1D23;
+
+  /* green: success / ready */
+  --color-green-50: #F1FEF7;
+  --color-green-100: #E3FCF0;
+  --color-green-200: #BFF7DB;
+  --color-green-300: #8AEFBD;
+  --color-green-400: #4FE399;
+  --color-green-500: #23CD78;
+  --color-green-600: #1BAC63;
+  --color-green-700: #148A4F;
+  --color-green-800: #0E683B;
+  --color-green-900: #094929;
+
+  /* amber: warning / needs review / no reply */
+  --color-amber-50: #FFF9F0;
+  --color-amber-100: #FFF4E0;
+  --color-amber-200: #FFE5B8;
+  --color-amber-300: #FECE7C;
+  --color-amber-400: #F9B339;
+  --color-amber-500: #E79509;
+  --color-amber-600: #C27D05;
+  --color-amber-700: #9B6303;
+  --color-amber-800: #744A01;
+  --color-amber-900: #523400;
+
+  /* red: danger / short-handed / no goalie */
+  --color-red-50: #FEF1F1;
+  --color-red-100: #FDE4E2;
+  --color-red-200: #FAC0BC;
+  --color-red-300: #F48D85;
+  --color-red-400: #EB5247;
+  --color-red-500: #D6261A;
+  --color-red-600: #B41E13;
+  --color-red-700: #90160E;
+  --color-red-800: #6C1009;
+  --color-red-900: #4C0A06;
+
+  /* Semantic colors: prefer these in components */
+  --color-app: var(--color-gray-50);
+  --color-card: var(--color-white);
+  --color-line: var(--color-gray-200);
+  --color-divider: var(--color-gray-100);
+  --color-heading: var(--color-gray-900);
+  --color-body: var(--color-gray-700);
+  --color-muted: var(--color-gray-600);
+  --color-action: var(--color-primary-500);
+  --color-action-hover: var(--color-primary-600);
+  --color-link: var(--color-primary-600);
+  --color-focus: var(--color-primary-400);
+  --color-selected: var(--color-primary-50);
+
+  /* Availability / readiness status (soft = chip background, ink = chip text) */
+  --color-ready-soft: var(--color-green-100);
+  --color-ready-ink: var(--color-green-800);
+  --color-review-soft: var(--color-amber-100);
+  --color-review-ink: var(--color-amber-800);
+  --color-short-soft: var(--color-red-100);
+  --color-short-ink: var(--color-red-700);
+  --color-danger-fill: var(--color-red-600);
+
+  /* Fonts */
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+}

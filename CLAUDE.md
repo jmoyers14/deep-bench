@@ -12,6 +12,27 @@ end-to-end slice.
   decides; keep that boundary.
 - **`docs/coding-style.md`** — before writing or changing code.
 
+## Design
+
+Tokens live in `packages/web/src/styles/theme.css` (Tailwind v4 `@theme`). It
+resets Tailwind's default palette, so classes like `slate-500` don't exist.
+
+- Use the semantic tokens (`bg-app`, `bg-card`, `text-heading`, `text-body`,
+  `text-muted`, `bg-action`, `border-line`, etc.) in components, not raw scale
+  colors, where one fits.
+- Status colors are reserved for meaning: green = ready/in, amber = needs
+  review or no reply, red = short-handed, out of goalies, errors, or
+  destructive actions. Never use them for decoration.
+- `font-display` (Barlow Condensed, weight 500, often uppercase with slight
+  letter spacing) for page titles, game headers, and big numbers. Everything
+  else uses the default sans (Barlow). Titles use the `display-title` utility
+  (`packages/web/src/index.css`) plus a size; focusable controls use
+  `focus-ring`.
+- Add `tabular-nums` to counts, scores, dates, and times.
+- Icons come from `lucide-react` only, sized 16-20px inline. Don't mix in other
+  icon sets.
+- Light mode only for now.
+
 ## Roles
 
 - **Captain:** the session the developer starts directly. We decide on the work
