@@ -123,7 +123,11 @@ describe("GameService.fetchDashboard: readiness", () => {
 
     const game = await firstGameOf(arranged);
 
-    expect(game.readiness).toEqual({ state: "short", skatersIn: 5 });
+    expect(game.readiness).toEqual({
+      state: "short",
+      skatersIn: 5,
+      skatersNeeded: 1,
+    });
   });
 
   test("a goalie and four skaters in is still short, not can't play", async () => {
@@ -132,7 +136,11 @@ describe("GameService.fetchDashboard: readiness", () => {
 
     const game = await firstGameOf(arranged);
 
-    expect(game.readiness).toEqual({ state: "short", skatersIn: 4 });
+    expect(game.readiness).toEqual({
+      state: "short",
+      skatersIn: 4,
+      skatersNeeded: 2,
+    });
   });
 
   test("a goalie and three skaters in can't play", async () => {

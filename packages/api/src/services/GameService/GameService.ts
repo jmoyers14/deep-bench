@@ -30,7 +30,7 @@ export type PlayerStatus = AvailabilityStatus | "no_response";
 export type Readiness =
   | { state: "no_replies" }
   | { state: "ready"; skatersIn: number }
-  | { state: "short"; skatersIn: number }
+  | { state: "short"; skatersIn: number; skatersNeeded: number }
   | { state: "cant_play"; skatersIn: number; hasGoalie: boolean };
 
 /** What set a player's status: a text (quoted), the captain, or Claude over MCP. */

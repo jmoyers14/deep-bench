@@ -269,7 +269,11 @@ export class GameServiceImpl implements GameService {
       return { state: "ready", skatersIn };
     }
     if (hasGoalie && skatersIn >= MIN_SKATERS) {
-      return { state: "short", skatersIn };
+      return {
+        state: "short",
+        skatersIn,
+        skatersNeeded: READY_SKATERS - skatersIn,
+      };
     }
     return { state: "cant_play", skatersIn, hasGoalie };
   }
