@@ -1,23 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { DemoPhone } from "../components/gameDay/DemoPhone.tsx";
+import { GameCard } from "../components/gameDay/GameCard.tsx";
 import { HeaderBar } from "../components/Layout.tsx";
-import { countOf, formatGameDate, formatGameTime } from "../format.ts";
-import { type Game, type Team, trpc } from "../trpc.ts";
+import { countOf } from "../format.ts";
+import { type Game, type Roster, type Team, trpc } from "../trpc.ts";
 import { Button } from "../ui/Button.tsx";
-import { Card } from "../ui/Card.tsx";
+import { EmptyState, ErrorLine } from "../ui/Card.tsx";
+
+// Polling, not websockets: simple, and enough for one captain (architecture.md).
+const POLL_MS = 2_000;
+/** Every card closed, as opposed to null: the next game, open by default. */
+const ALL_CLOSED = "none";
 
 interface GameDayProps {
   team: Team;
   games: Game[];
+  isScheduleSampleLoaded: boolean;
 }
 
-/** Placeholder until the game dashboard lands: the header and the next game. */
-export const GameDayScreen = ({ team, games }: GameDayProps) => {
+export const GameDayScreen = ({
+  team,
+  games,
+  isScheduleSampleLoaded,
+}: GameDayProps) => {
   const navigate = useNavigate();
   const roster = useQuery(trpc.team.roster.queryOptions());
-  const playerCount = roster.data?.players.length ?? 0;
-  const now = new Date().toISOString();
-  const nextGame = games.find((game) => game.startsAt > now);
+  const players = roster.data?.players ?? [];
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -27,7 +37,8 @@ export const GameDayScreen = ({ team, games }: GameDayProps) => {
             {team.name || "Your team"}
           </span>
           <span className="text-sm text-muted tabular-nums">
-            {countOf(playerCount, "player")} · {countOf(games.length, "game")}
+            {countOf(players.length, "player")} ·{" "}
+            {countOf(games.length, "game")}
           </span>
         </div>
         <div className="ml-auto flex gap-2">
@@ -39,28 +50,72 @@ export const GameDayScreen = ({ team, games }: GameDayProps) => {
           </Button>
         </div>
       </HeaderBar>
-      <main className="mx-auto flex w-full max-w-[880px] flex-col gap-5 px-6 py-12">
-        <h1 className="display-title text-[34px]">Schedule</h1>
-        <Card className="flex flex-col gap-1">
-          {nextGame ? (
-            <>
-              <div className="text-sm text-muted">Next game</div>
-              <div className="display-title text-2xl tabular-nums">
-                {formatGameDate(nextGame.startsAt, team.timeZone)} ·{" "}
-                {formatGameTime(nextGame.startsAt, team.timeZone)} vs{" "}
-                {nextGame.opponent}
-              </div>
-            </>
-          ) : (
-            <div className="text-muted">
-              No upcoming games. Add one from Edit schedule.
-            </div>
-          )}
-          <p className="mt-2 text-sm text-muted">
-            Availability and the demo phone arrive with the game day dashboard.
-          </p>
-        </Card>
-      </main>
+      <GameDay
+        team={team}
+        roster={roster.data}
+        isScheduleSampleLoaded={isScheduleSampleLoaded}
+      />
     </div>
+  );
+};
+
+const GameDay = ({
+  team,
+  roster,
+  isScheduleSampleLoaded,
+}: {
+  team: Team;
+  roster: Roster | undefined;
+  isScheduleSampleLoaded: boolean;
+}) => {
+  // null means "the next game", so a new game day opens the soonest one.
+  const [openGameId, setOpenGameId] = useState<string | null>(null);
+  const dashboard = useQuery({
+    ...trpc.games.dashboard.queryOptions(),
+    refetchInterval: POLL_MS,
+  });
+  const games = dashboard.data ?? [];
+  const shownGameId = openGameId ?? games[0]?.game.id;
+
+  return (
+    <main className="mx-auto flex w-full max-w-[1360px] flex-wrap items-start gap-8 px-8 pt-6 pb-12">
+      <section className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="display-title text-[34px]">Schedule</h1>
+          <span className="text-sm text-muted">
+            Updates as texts come in. Tap a player's status to set it yourself.
+          </span>
+        </div>
+        <ErrorLine message={dashboard.error?.message} />
+        {dashboard.isPending && <p className="text-muted">Loading…</p>}
+        {dashboard.isSuccess && games.length === 0 && (
+          <EmptyState
+            title="No upcoming games"
+            detail="Add one from Edit schedule."
+          />
+        )}
+        {games.map((game) => (
+          <GameCard
+            key={game.game.id}
+            dashboard={game}
+            timeZone={team.timeZone}
+            isOpen={game.game.id === shownGameId}
+            onToggle={() =>
+              setOpenGameId(
+                game.game.id === shownGameId ? ALL_CLOSED : game.game.id,
+              )
+            }
+          />
+        ))}
+      </section>
+      {roster && (
+        <DemoPhone
+          teamName={team.name}
+          players={roster.players}
+          canReplay={roster.isSampleLoaded && isScheduleSampleLoaded}
+          onReplayStart={() => setOpenGameId(null)}
+        />
+      )}
+    </main>
   );
 };

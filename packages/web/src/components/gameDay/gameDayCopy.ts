@@ -1,0 +1,112 @@
+import { countOf } from "../../format.ts";
+import type {
+  PlayerStatus,
+  Readiness,
+  ReviewReason,
+  ThreadTag,
+} from "../../trpc.ts";
+
+/** Which status color a readiness or tag wears: each one means something (CLAUDE.md, Design). */
+export type Tone =
+  "neutral" | "ready" | "review" | "short" | "danger" | "plain";
+
+export interface ReadinessCopy {
+  chip: string;
+  title: string;
+  detail: string;
+  tone: Tone;
+}
+
+/** The chip and banner wording from docs/ux.md, "Readiness and status". */
+export const readinessCopyFor = (readiness: Readiness): ReadinessCopy => {
+  switch (readiness.state) {
+    case "no_replies":
+      return {
+        chip: "No replies yet",
+        title: "No replies yet",
+        detail: "Need a goalie and 6 skaters to be ready.",
+        tone: "neutral",
+      };
+    case "ready":
+      return {
+        chip: "Ready",
+        title: `Ready — ${countOf(readiness.skatersIn, "skater")} + goalie`,
+        detail: "Enough for a full bench.",
+        tone: "ready",
+      };
+    case "short":
+      return {
+        chip: "Short",
+        title: `Short — ${countOf(readiness.skatersIn, "skater")}`,
+        detail: `Need ${readiness.skatersNeeded} more for a full bench.`,
+        tone: "short",
+      };
+    case "cant_play":
+      return {
+        chip: "Can't play",
+        title: `Can't play — ${cantPlayReasonFor(readiness)}`,
+        detail: "Need a goalie and at least 4 skaters to play.",
+        tone: "danger",
+      };
+  }
+};
+
+const cantPlayReasonFor = ({
+  skatersIn,
+  hasGoalie,
+}: {
+  skatersIn: number;
+  hasGoalie: boolean;
+}): string => {
+  const skaters = countOf(skatersIn, "skater");
+  if (hasGoalie) {
+    return skaters;
+  }
+  // Enough skaters means the goalie is the whole problem, so say only that.
+  return skatersIn >= 4 ? "no goalie" : `no goalie, ${skaters}`;
+};
+
+export const STATUS_LABELS: Record<PlayerStatus, string> = {
+  in: "In",
+  maybe: "Maybe",
+  out: "Out",
+  no_response: "No reply",
+};
+
+/** The captain's pill cycles No reply → In → Out → No reply; a model's "maybe" moves on to In. */
+export const NEXT_STATUS: Record<PlayerStatus, "in" | "out" | null> = {
+  no_response: "in",
+  maybe: "in",
+  in: "out",
+  out: null,
+};
+
+export const REVIEW_REASON_LABELS: Record<ReviewReason, string> = {
+  unknown_sender: "Unknown number",
+  unreadable: "Couldn't read it",
+  question: "Question",
+  sub_offer: "Sub offer",
+  hedged: "Hedged",
+  no_game: "No game named",
+};
+
+/** The tag under a bubble in the demo phone: what the app did with that text. */
+export const threadTagCopyFor = (
+  tag: ThreadTag,
+): { label: string; tone: Tone } => {
+  if (tag.outcome === "ignored") {
+    return { label: "Ignored · not about a game", tone: "plain" };
+  }
+  if (tag.outcome === "review") {
+    const reason = REVIEW_REASON_LABELS[tag.reason];
+    return tag.isResolved
+      ? { label: `Reviewed · ${reason}`, tone: "plain" }
+      : { label: `Needs review · ${reason}`, tone: "review" };
+  }
+  const status = tag.status ? STATUS_LABELS[tag.status] : "Applied";
+  const label = tag.opponent ? `${status} · vs ${tag.opponent}` : status;
+  if (tag.status === "in") {
+    return { label, tone: "ready" };
+  }
+  return { label, tone: tag.status === "maybe" ? "review" : "neutral" };
+};

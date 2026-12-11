@@ -41,6 +41,15 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 // The API's view types, inferred so the screens can't drift from the routers.
 type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type Team = NonNullable<RouterOutputs["team"]["current"]>;
-export type Player = RouterOutputs["team"]["roster"]["players"][number];
+export type Roster = RouterOutputs["team"]["roster"];
+export type Player = Roster["players"][number];
 export type Position = Player["position"];
 export type Game = RouterOutputs["games"]["list"]["games"][number];
+export type GameDashboard = RouterOutputs["games"]["dashboard"][number];
+export type Readiness = GameDashboard["readiness"];
+export type PlayerRow = GameDashboard["players"][number];
+export type PlayerStatus = PlayerRow["status"];
+export type ReviewItem = GameDashboard["reviewItems"][number];
+export type ReviewReason = ReviewItem["reason"];
+export type ThreadMessage = RouterOutputs["demoPhone"]["thread"][number];
+export type ThreadTag = ThreadMessage["tag"];
