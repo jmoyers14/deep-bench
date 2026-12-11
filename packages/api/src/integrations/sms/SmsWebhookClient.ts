@@ -1,3 +1,6 @@
+/** The header a signed SMS delivery carries its signature in. */
+export const WEBHOOK_SIGNATURE_HEADER = "X-DeepBench-Signature";
+
 /** A delivery as an SMS provider would send it: the exact body and its signature. */
 export interface SignedSmsDelivery {
   rawBody: string;

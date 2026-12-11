@@ -1,7 +1,7 @@
+import { WEBHOOK_SIGNATURE_HEADER } from "../integrations/sms/SmsWebhookClient.ts";
 import type { Logger } from "../logging/Logger.ts";
 import { ServiceError, type ServiceErrorCode } from "../services/errors.ts";
 import type { MessageService } from "../services/MessageService/MessageService.ts";
-import { WEBHOOK_SIGNATURE_HEADER } from "../services/webhookSignature.ts";
 
 // A text is a few hundred bytes; anything far larger isn't one.
 const MAX_BODY_BYTES = 16_384;
