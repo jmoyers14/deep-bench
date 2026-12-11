@@ -21,8 +21,8 @@ resets Tailwind's default palette, so classes like `slate-500` don't exist.
   `text-muted`, `bg-action`, `border-line`, etc.) in components, not raw scale
   colors, where one fits.
 - Status colors are reserved for meaning: green = ready/in, amber = needs
-  review or no reply, red = short-handed, out of goalies, or destructive
-  actions. Never use them for decoration.
+  review or no reply, red = short-handed, out of goalies, errors, or
+  destructive actions. Never use them for decoration.
 - `font-display` (Barlow Condensed, weight 500, often uppercase with slight
   letter spacing) for page titles, game headers, and big numbers. Everything
   else uses the default sans (Barlow).
