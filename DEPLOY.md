@@ -61,14 +61,14 @@ tokens and webhook signatures.
 
 Everything comes from the root `.env` (a shell env var of the same name wins):
 
-| Value | Where it goes |
-|---|---|
-| `CLERK_PUBLISHABLE_KEY` | Build arg, baked into the web bundle (public by design) |
-| `CLERK_SECRET_KEY` | Secret `clerk-secret-key`, mounted into the API |
-| `MONGODB_URI` | Secret `mongodb-uri`, mounted into the API |
-| `ANTHROPIC_API_KEY` | Secret `anthropic-api-key`, mounted into the API |
-| API URL | Build arg `VITE_API_URL`, read from the deployed API service |
-| Web URL | API env `WEB_URL`, read from the deployed web service |
+| Value                   | Where it goes                                                |
+| ----------------------- | ------------------------------------------------------------ |
+| `CLERK_PUBLISHABLE_KEY` | Build arg, baked into the web bundle (public by design)      |
+| `CLERK_SECRET_KEY`      | Secret `clerk-secret-key`, mounted into the API              |
+| `MONGODB_URI`           | Secret `mongodb-uri`, mounted into the API                   |
+| `ANTHROPIC_API_KEY`     | Secret `anthropic-api-key`, mounted into the API             |
+| API URL                 | Build arg `VITE_API_URL`, read from the deployed API service |
+| Web URL                 | API env `WEB_URL`, read from the deployed web service        |
 
 Secrets are created from `.env` **only when missing**. Changing `.env` later
 does not update them; rotate explicitly, then redeploy:
