@@ -1,4 +1,9 @@
-export type Intent = "availability" | "sub_offer" | "question" | "chatter";
+export type Intent =
+  | "availability"
+  | "opponent_out"
+  | "sub_offer"
+  | "question"
+  | "chatter";
 export type ReadStatus = "in" | "out" | "maybe";
 export type Certainty = "clear" | "ambiguous";
 export type Outcome = "applied" | "review" | "ignored";
@@ -8,6 +13,8 @@ export interface Classification {
   intent: Intent;
   /** One of the games offered to the model, or null. */
   gameId: string | null;
+  /** One of the team's opponents offered to the model, or null. */
+  opponent: string | null;
   status: ReadStatus | null;
   certainty: Certainty;
   evidence: string;
@@ -27,6 +34,11 @@ export interface Message {
    * next game within 7 days. Null for an unknown sender or when neither exists.
    */
   gameId: string | null;
+  /**
+   * For a message declining to play a team (opponent_out): the opponent code
+   * accepted from the model's reading. Null otherwise.
+   */
+  opponent: string | null;
   from: string;
   body: string;
   receivedAt: Date;
@@ -43,7 +55,12 @@ export type MessageRecord = Omit<Message, "id" | "teamId">;
 export type MessageChanges = Partial<
   Pick<
     Message,
-    "playerId" | "gameId" | "classification" | "outcome" | "resolvedAt"
+    | "playerId"
+    | "gameId"
+    | "opponent"
+    | "classification"
+    | "outcome"
+    | "resolvedAt"
   >
 >;
 

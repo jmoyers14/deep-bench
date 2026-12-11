@@ -76,6 +76,7 @@ describe("DemoPhoneService.send", () => {
     llmClient.reply = () => ({
       intent: "availability",
       gameId: pylonKings.id,
+      opponent: null,
       status: "in",
       certainty: "clear",
       evidence: "I'm in monday",

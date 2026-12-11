@@ -5,10 +5,11 @@ const classificationSchema = new Schema(
   {
     intent: {
       type: String,
-      enum: ["availability", "sub_offer", "question", "chatter"],
+      enum: ["availability", "opponent_out", "sub_offer", "question", "chatter"],
       required: true,
     },
     gameId: { type: Schema.Types.ObjectId, default: null },
+    opponent: { type: String, default: null },
     status: { type: String, enum: ["in", "out", "maybe", null], default: null },
     certainty: { type: String, enum: ["clear", "ambiguous"], required: true },
     evidence: { type: String, default: "" },
@@ -30,6 +31,8 @@ const messageSchema = new Schema(
     playerId: { type: Schema.Types.ObjectId, default: null },
     // The game code resolved the message to; null for an unknown sender.
     gameId: { type: Schema.Types.ObjectId, default: null },
+    // The team a player declined to play (opponent_out); null otherwise.
+    opponent: { type: String, default: null },
     from: { type: String, required: true },
     body: { type: String, default: "" },
     receivedAt: { type: Date, required: true },

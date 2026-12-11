@@ -29,6 +29,7 @@ type MessageDoc = Omit<
 const toClassification = (doc: ClassificationDoc): Classification => ({
   intent: doc.intent,
   gameId: doc.gameId ? toId(doc.gameId) : null,
+  opponent: doc.opponent ?? null,
   status: doc.status,
   certainty: doc.certainty,
   evidence: doc.evidence,
@@ -43,6 +44,7 @@ const toMessage = (doc: MessageDoc): Message => ({
   teamId: toId(doc.teamId),
   playerId: doc.playerId ? toId(doc.playerId) : null,
   gameId: doc.gameId ? toId(doc.gameId) : null,
+  opponent: doc.opponent ?? null,
   from: doc.from,
   body: doc.body,
   receivedAt: doc.receivedAt,

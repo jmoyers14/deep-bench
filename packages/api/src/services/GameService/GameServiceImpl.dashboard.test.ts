@@ -53,6 +53,7 @@ const setStatus = (
 const clearReading: Classification = {
   intent: "availability",
   gameId: null,
+  opponent: null,
   status: "in",
   certainty: "clear",
   evidence: "",
@@ -71,6 +72,7 @@ const storeMessage = async (
   const message = await repositories.messageRepository.createOnce(team.id, {
     playerId: null,
     gameId: null,
+    opponent: null,
     from: "+17605550199",
     body: "",
     receivedAt: NOW,

@@ -6,7 +6,7 @@ import type {
 
 export type Reading = Pick<
   MessageClassification,
-  "intent" | "gameId" | "status" | "certainty" | "evidence"
+  "intent" | "gameId" | "opponent" | "status" | "certainty" | "evidence"
 >;
 
 /**
@@ -20,6 +20,7 @@ export class FakeLlmClient implements LlmClient {
     () => ({
       intent: "chatter",
       gameId: null,
+      opponent: null,
       status: null,
       certainty: "clear",
       evidence: "",

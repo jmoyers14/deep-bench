@@ -16,6 +16,7 @@ const UNKNOWN_NUMBER = "+17605550199";
 const reading = (overrides: Partial<Reading>): Reading => ({
   intent: "availability",
   gameId: null,
+  opponent: null,
   status: "in",
   certainty: "clear",
   evidence: "in",
@@ -310,6 +311,7 @@ describe("MessageService.receive: decide", () => {
     expect(storedMessages()[0].classification).toEqual({
       intent: "chatter",
       gameId: null,
+      opponent: null,
       status: null,
       certainty: "clear",
       evidence: "",
@@ -530,7 +532,7 @@ describe("MessageService.resolve", () => {
       decision: "in",
     });
 
-    expect(result).toEqual({ isApplied: true });
+    expect(result).toEqual({ isApplied: true, updatedGameCount: 1 });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({
       status: "in",
       source: "sms",
@@ -602,7 +604,7 @@ describe("MessageService.resolve", () => {
       decision: "in",
     });
 
-    expect(result).toEqual({ isApplied: false });
+    expect(result).toEqual({ isApplied: false, updatedGameCount: 0 });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({ status: "out" });
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
@@ -727,6 +729,7 @@ describe("MessageService: team scoping", () => {
     await repositories.messageRepository.createOnce(teamB.id, {
       playerId: playerB.id,
       gameId: null,
+      opponent: null,
       from: "+17605550150",
       body: "team B's text",
       receivedAt: new Date("2026-12-09T18:00:00Z"),
