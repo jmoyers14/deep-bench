@@ -8,9 +8,7 @@ export const HomeScreen = () => {
   return (
     <main className="mx-auto max-w-2xl p-6">
       <header className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-3xl font-medium tracking-wide text-heading uppercase">
-          Deep Bench
-        </h1>
+        <h1 className="display-title text-3xl">Deep Bench</h1>
         <UserButton />
       </header>
       {me.isPending && <p className="text-muted">Loading…</p>}

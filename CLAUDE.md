@@ -25,7 +25,9 @@ resets Tailwind's default palette, so classes like `slate-500` don't exist.
   destructive actions. Never use them for decoration.
 - `font-display` (Barlow Condensed, weight 500, often uppercase with slight
   letter spacing) for page titles, game headers, and big numbers. Everything
-  else uses the default sans (Barlow).
+  else uses the default sans (Barlow). Titles use the `display-title` utility
+  (`packages/web/src/index.css`) plus a size; focusable controls use
+  `focus-ring`.
 - Add `tabular-nums` to counts, scores, dates, and times.
 - Icons come from `lucide-react` only, sized 16-20px inline. Don't mix in other
   icon sets.
