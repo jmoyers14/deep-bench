@@ -3,7 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SetupPage } from "../components/Layout.tsx";
-import { formatPhone, POSITION_LABELS, TIME_ZONES } from "../format.ts";
+import {
+  formatPhone,
+  MAX_NAME_LENGTH,
+  MAX_PHONE_LENGTH,
+  POSITION_LABELS,
+  TIME_ZONES,
+} from "../format.ts";
 import { type Player, type Position, type Team, trpc } from "../trpc.ts";
 import { Button } from "../ui/Button.tsx";
 import { Card, DraftCard, ErrorLine } from "../ui/Card.tsx";
@@ -69,6 +75,7 @@ const TeamDetailsCard = ({ team }: { team: Team }) => {
           <input
             className={FIELD_CLASSES}
             value={name}
+            maxLength={MAX_NAME_LENGTH}
             placeholder="e.g. District 5"
             onChange={(event) => setName(event.target.value)}
             onBlur={saveName}
@@ -188,6 +195,7 @@ const TeammateDraft = ({ onClose }: { onClose: () => void }) => {
             autoFocus
             className={FIELD_CLASSES}
             value={name}
+            maxLength={MAX_NAME_LENGTH}
             placeholder="Full name"
             onChange={(event) => setName(event.target.value)}
           />
@@ -210,6 +218,7 @@ const TeammateDraft = ({ onClose }: { onClose: () => void }) => {
             className={`${FIELD_CLASSES} tabular-nums`}
             type="tel"
             value={phone}
+            maxLength={MAX_PHONE_LENGTH}
             placeholder="(760) 555-0100"
             onChange={(event) => setPhone(event.target.value)}
           />

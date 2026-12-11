@@ -8,6 +8,7 @@ import {
   formatGameDate,
   formatGameTime,
   GAME_SLOTS,
+  MAX_NAME_LENGTH,
 } from "../format.ts";
 import { type Game, trpc } from "../trpc.ts";
 import { Button } from "../ui/Button.tsx";
@@ -162,6 +163,7 @@ const GameDraft = ({ onClose }: { onClose: () => void }) => {
           <input
             className={FIELD_CLASSES}
             value={opponent}
+            maxLength={MAX_NAME_LENGTH}
             placeholder="e.g. Pylon Kings"
             onChange={(event) => setOpponent(event.target.value)}
           />
