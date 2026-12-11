@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 const STEPS = ["Team", "Schedule", "Game day"];
 
-export const Wordmark = () => (
+const Wordmark = () => (
   <div className="font-display text-[26px] font-medium tracking-[0.06em] text-primary-800 uppercase">
     Deep Bench
   </div>
@@ -28,7 +28,7 @@ const stepClasses = (index: number, current: number) => {
 };
 
 /** The header during setup, with the three steps and the current one highlighted. */
-export const SetupHeader = ({ step }: { step: 0 | 1 }) => (
+const SetupHeader = ({ step }: { step: 0 | 1 }) => (
   <HeaderBar>
     <nav aria-label="Setup steps" className="ml-auto flex flex-wrap gap-2">
       {STEPS.map((label, index) => (

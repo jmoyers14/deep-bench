@@ -1,25 +1,15 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Plus, X } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SetupPage } from "../components/Layout.tsx";
-import {
-  formatPhone,
-  POSITION_LABELS,
-  type Position,
-  TIME_ZONES,
-} from "../format.ts";
-import { trpc } from "../trpc.ts";
+import { formatPhone, POSITION_LABELS, TIME_ZONES } from "../format.ts";
+import { type Player, type Position, type Team, trpc } from "../trpc.ts";
 import { Button } from "../ui/Button.tsx";
-import { Card, DraftCard, EmptyState, ErrorLine } from "../ui/Card.tsx";
+import { Card, DraftCard, ErrorLine } from "../ui/Card.tsx";
 import { FIELD_CLASSES, Field } from "../ui/Field.tsx";
+import { RemoveButton, SetupListCard } from "../ui/SetupListCard.tsx";
 import { invalidateSetup, useEnsuredTeam } from "../useTeam.ts";
-
-interface TeamView {
-  id: string;
-  name: string;
-  timeZone: string;
-}
 
 export const AddTeamScreen = () => {
   const navigate = useNavigate();
@@ -28,7 +18,6 @@ export const AddTeamScreen = () => {
     ...trpc.players.list.queryOptions(),
     enabled: team !== null,
   });
-  const hasPlayers = (roster.data?.players.length ?? 0) > 0;
 
   return (
     <SetupPage
@@ -38,11 +27,16 @@ export const AddTeamScreen = () => {
     >
       <ErrorLine message={error?.message ?? roster.error?.message} />
       {team && <TeamDetailsCard team={team} />}
-      {team && <RosterCard />}
+      {roster.data && (
+        <RosterCard
+          players={roster.data.players}
+          isSampleLoaded={roster.data.isSampleLoaded}
+        />
+      )}
       <div className="flex justify-end">
         <Button
           variant="primary"
-          disabled={!hasPlayers}
+          disabled={!roster.data?.players.length}
           onClick={() => navigate({ to: "/schedule" })}
         >
           Continue to schedule
@@ -53,7 +47,7 @@ export const AddTeamScreen = () => {
   );
 };
 
-const TeamDetailsCard = ({ team }: { team: TeamView }) => {
+const TeamDetailsCard = ({ team }: { team: Team }) => {
   const [name, setName] = useState(team.name);
   const update = useMutation(
     trpc.team.update.mutationOptions({ onSuccess: invalidateSetup }),
@@ -101,8 +95,13 @@ const TeamDetailsCard = ({ team }: { team: TeamView }) => {
   );
 };
 
-const RosterCard = () => {
-  const roster = useQuery(trpc.players.list.queryOptions());
+const RosterCard = ({
+  players,
+  isSampleLoaded,
+}: {
+  players: Player[];
+  isSampleLoaded: boolean;
+}) => {
   const loadSample = useMutation(
     trpc.team.loadSample.mutationOptions({ onSuccess: invalidateSetup }),
   );
@@ -110,75 +109,53 @@ const RosterCard = () => {
     trpc.players.remove.mutationOptions({ onSuccess: invalidateSetup }),
   );
   const [isDrafting, setIsDrafting] = useState(false);
-  const players = roster.data?.players ?? [];
-  const isSampleLoaded = roster.data?.isSampleLoaded ?? false;
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="display-title text-[22px]">
-          Roster{" "}
-          <span className="text-muted tabular-nums">{players.length}</span>
-        </h2>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            size="sm"
-            disabled={isSampleLoaded || loadSample.isPending}
-            onClick={() => loadSample.mutate()}
-          >
-            {isSampleLoaded ? "Sample team loaded" : "Load sample team"}
-          </Button>
-          <Button
-            size="sm"
-            disabled={isDrafting}
-            onClick={() => setIsDrafting(true)}
-          >
-            <Plus size={16} aria-hidden />
-            Add a teammate
-          </Button>
-        </div>
-      </div>
-      <ErrorLine message={loadSample.error?.message ?? remove.error?.message} />
-      {players.length === 0 && !isDrafting && roster.isSuccess && (
-        <EmptyState
-          title="No teammates yet"
-          detail="Add your first teammate, or load the sample team."
-        />
-      )}
-      {players.length > 0 && (
-        <ul>
-          {players.map((player) => (
-            <li
-              key={player.id}
-              className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_44px] items-center gap-3 border-b border-divider py-2"
-            >
-              <div className="font-medium text-heading">
-                {player.name}{" "}
-                {player.nicknames[0] && (
-                  <span className="font-normal text-muted">
-                    “{player.nicknames[0]}”
-                  </span>
-                )}
-              </div>
-              <div className="text-sm">{POSITION_LABELS[player.position]}</div>
-              <div className="text-sm tabular-nums">
-                {formatPhone(player.phone)}
-              </div>
-              <Button
-                variant="ghost"
-                className="w-11 px-0!"
-                aria-label={`Remove ${player.name}`}
-                disabled={remove.isPending}
-                onClick={() => remove.mutate({ playerId: player.id })}
-              >
-                <X size={18} aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {isDrafting && <TeammateDraft onClose={() => setIsDrafting(false)} />}
-    </Card>
+    <SetupListCard
+      title="Roster"
+      count={players.length}
+      sample={{
+        isLoaded: isSampleLoaded,
+        isLoading: loadSample.isPending,
+        load: () => loadSample.mutate(),
+        loadLabel: "Load sample team",
+        loadedLabel: "Sample team loaded",
+      }}
+      addLabel="Add a teammate"
+      isDrafting={isDrafting}
+      onAdd={() => setIsDrafting(true)}
+      error={loadSample.error?.message ?? remove.error?.message}
+      empty={{
+        title: "No teammates yet",
+        detail: "Add your first teammate, or load the sample team.",
+      }}
+      draft={<TeammateDraft onClose={() => setIsDrafting(false)} />}
+    >
+      {players.map((player) => (
+        <li
+          key={player.id}
+          className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_44px] items-center gap-3 border-b border-divider py-2"
+        >
+          <div className="font-medium text-heading">
+            {player.name}{" "}
+            {player.nicknames[0] && (
+              <span className="font-normal text-muted">
+                “{player.nicknames[0]}”
+              </span>
+            )}
+          </div>
+          <div className="text-sm">{POSITION_LABELS[player.position]}</div>
+          <div className="text-sm tabular-nums">
+            {formatPhone(player.phone)}
+          </div>
+          <RemoveButton
+            label={`Remove ${player.name}`}
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ playerId: player.id })}
+          />
+        </li>
+      ))}
+    </SetupListCard>
   );
 };
 
@@ -194,10 +171,17 @@ const TeammateDraft = ({ onClose }: { onClose: () => void }) => {
       },
     }),
   );
-  const canSave = name.trim() !== "" && !create.isPending;
 
   return (
-    <DraftCard>
+    <DraftCard
+      error={create.error?.message}
+      saveLabel="Save teammate"
+      canSave={name.trim() !== "" && !create.isPending}
+      onCancel={onClose}
+      onSave={() =>
+        create.mutate({ name, position, phone: phone.trim() || null })
+      }
+    >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
         <Field label="Name">
           <input
@@ -230,19 +214,6 @@ const TeammateDraft = ({ onClose }: { onClose: () => void }) => {
             onChange={(event) => setPhone(event.target.value)}
           />
         </Field>
-      </div>
-      <ErrorLine message={create.error?.message} />
-      <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button
-          variant="primary"
-          disabled={!canSave}
-          onClick={() =>
-            create.mutate({ name, position, phone: phone.trim() || null })
-          }
-        >
-          Save teammate
-        </Button>
       </div>
     </DraftCard>
   );

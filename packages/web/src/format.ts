@@ -1,12 +1,12 @@
+import type { Position } from "./trpc.ts";
+
 /** Display formatting. Game times always show on the team's wall clock, not the browser's. */
 
-export const POSITION_LABELS = {
+export const POSITION_LABELS: Record<Position, string> = {
   F: "Forward",
   D: "Defense",
   G: "Goalie",
-} as const;
-
-export type Position = keyof typeof POSITION_LABELS;
+};
 
 export const TIME_ZONES = [
   { value: "America/Los_Angeles", label: "Pacific (Los Angeles)" },

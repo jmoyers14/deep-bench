@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { HeaderBar } from "../components/Layout.tsx";
 import { countOf, formatGameDate, formatGameTime } from "../format.ts";
-import { trpc } from "../trpc.ts";
+import { type Game, type Team, trpc } from "../trpc.ts";
 import { Button } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 
 interface GameDayProps {
-  team: { name: string; timeZone: string };
-  games: { id: string; startsAt: string; opponent: string }[];
+  team: Team;
+  games: Game[];
 }
 
 /** Placeholder until the game dashboard lands: the header and the next game. */

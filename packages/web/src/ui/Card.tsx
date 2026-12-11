@@ -1,3 +1,4 @@
+import { Button } from "./Button.tsx";
 import type { ReactNode } from "react";
 
 export const Card = ({
@@ -12,10 +13,34 @@ export const Card = ({
   </section>
 );
 
-/** The blue-tinted card a draft (new teammate, new game) is edited in. */
-export const DraftCard = ({ children }: { children: ReactNode }) => (
+/**
+ * The blue-tinted card a draft (new teammate, new game) is edited in, with the
+ * error line and Cancel / Save footer every draft shares.
+ */
+export const DraftCard = ({
+  children,
+  error,
+  saveLabel,
+  canSave,
+  onSave,
+  onCancel,
+}: {
+  children: ReactNode;
+  error: string | undefined;
+  saveLabel: string;
+  canSave: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+}) => (
   <div className="flex flex-col gap-3 rounded-lg border border-primary-200 bg-selected p-4">
     {children}
+    <ErrorLine message={error} />
+    <div className="flex justify-end gap-2">
+      <Button onClick={onCancel}>Cancel</Button>
+      <Button variant="primary" disabled={!canSave} onClick={onSave}>
+        {saveLabel}
+      </Button>
+    </div>
   </div>
 );
 
