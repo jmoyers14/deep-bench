@@ -144,7 +144,7 @@ reply to its suggested game, so that game isn't "No replies yet".
   - **In · vs Pylon Kings** (green), **Out · vs Pylon Kings** (gray),
     **Needs review · Hedged** (amber), **Ignored · not about a game** (plain).
 - A text box and send button; Enter sends. The thread scrolls to the newest.
-- **Play Monday's group chat** sends the 14 scripted texts about a second
+- **Play Monday's group chat** sends the 17 scripted texts about a second
   apart, opens the Monday game, and shows "Playing…" until done. It is enabled
   only when both the sample team and the sample schedule are loaded, with a
   one-line note saying so otherwise. It always targets the sample's Monday game,
