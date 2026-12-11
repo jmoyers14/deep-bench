@@ -14,6 +14,8 @@ export interface ExpectedReading {
   /** The sample game the model should name, by number (1 = next game), or null when none is named. */
   gameNumber: number | null | "any";
   certainty: Certainty | null;
+  /** The opponent the sender won't play (opponent_out), or null. */
+  opponent: string | null;
   outcome: Outcome;
 }
 
@@ -37,6 +39,7 @@ const availability = (
   status,
   gameNumber,
   certainty,
+  opponent: null,
   outcome,
 });
 
@@ -49,6 +52,7 @@ const other = (
   status: null,
   gameNumber,
   certainty: "clear",
+  opponent: null,
   outcome,
 });
 
@@ -129,6 +133,7 @@ export const GROUP_CHAT: GroupChatMessage[] = [
       status: null,
       gameNumber: null,
       certainty: null,
+      opponent: null,
       outcome: "review",
     },
   },
@@ -143,5 +148,11 @@ export const GROUP_CHAT: GroupChatMessage[] = [
     sender: "Kenny",
     body: "running late but still in",
     expected: availability("in", null, "clear", "applied"),
+  },
+  {
+    from: "+17605550103",
+    sender: "Portman",
+    body: "never playing sin bin again after last time",
+    expected: { ...other("opponent_out", null, "review"), opponent: "Sin Bin" },
   },
 ];
