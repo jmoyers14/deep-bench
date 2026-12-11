@@ -15,7 +15,7 @@ export const AddTeamScreen = () => {
   const navigate = useNavigate();
   const { team, error } = useEnsuredTeam();
   const roster = useQuery({
-    ...trpc.players.list.queryOptions(),
+    ...trpc.team.roster.queryOptions(),
     enabled: team !== null,
   });
 
@@ -106,7 +106,7 @@ const RosterCard = ({
     trpc.team.loadSample.mutationOptions({ onSuccess: invalidateSetup }),
   );
   const remove = useMutation(
-    trpc.players.remove.mutationOptions({ onSuccess: invalidateSetup }),
+    trpc.team.removePlayer.mutationOptions({ onSuccess: invalidateSetup }),
   );
   const [isDrafting, setIsDrafting] = useState(false);
 
@@ -164,7 +164,7 @@ const TeammateDraft = ({ onClose }: { onClose: () => void }) => {
   const [position, setPosition] = useState<Position>("F");
   const [phone, setPhone] = useState("");
   const create = useMutation(
-    trpc.players.create.mutationOptions({
+    trpc.team.addPlayer.mutationOptions({
       onSuccess: async () => {
         await invalidateSetup();
         onClose();

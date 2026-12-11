@@ -7,10 +7,8 @@ import {
   AUTH_SERVICE_TOKEN,
   container,
   GAME_SERVICE_TOKEN,
-  PLAYER_SERVICE_TOKEN,
   TEAM_SERVICE_TOKEN,
 } from "./services/index.ts";
-import type { PlayerService } from "./services/PlayerService/PlayerService.ts";
 import type { TeamService } from "./services/TeamService/TeamService.ts";
 
 /**
@@ -29,7 +27,6 @@ export const createContext = async ({
   });
   const services = {
     teamService: container.resolve<TeamService>(TEAM_SERVICE_TOKEN),
-    playerService: container.resolve<PlayerService>(PLAYER_SERVICE_TOKEN),
     gameService: container.resolve<GameService>(GAME_SERVICE_TOKEN),
   };
   return { auth, log, services };

@@ -1,13 +1,11 @@
 import type { AuthIdentity } from "./integrations/auth/AuthClient.ts";
 import type { Logger } from "./logging/Logger.ts";
 import type { GameService } from "./services/GameService/GameService.ts";
-import type { PlayerService } from "./services/PlayerService/PlayerService.ts";
 import type { TeamService } from "./services/TeamService/TeamService.ts";
 
 /** The services the tRPC edge calls, by interface. */
 export interface Services {
   teamService: TeamService;
-  playerService: PlayerService;
   gameService: GameService;
 }
 

@@ -4,5 +4,4 @@
  */
 export const AUTH_SERVICE_TOKEN = "AuthService";
 export const TEAM_SERVICE_TOKEN = "TeamService";
-export const PLAYER_SERVICE_TOKEN = "PlayerService";
 export const GAME_SERVICE_TOKEN = "GameService";

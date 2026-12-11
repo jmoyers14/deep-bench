@@ -1,6 +1,5 @@
 import type { Services } from "../context.ts";
 import { GameServiceImpl } from "../services/GameService/GameServiceImpl.ts";
-import { PlayerServiceImpl } from "../services/PlayerService/PlayerServiceImpl.ts";
 import { TeamServiceImpl } from "../services/TeamService/TeamServiceImpl.ts";
 import type { Clock } from "../time/Clock.ts";
 import {
@@ -19,7 +18,6 @@ export const buildServices = (
   const clock: Clock = { now: () => now };
   return {
     teamService: new TeamServiceImpl(teamRepository, playerRepository),
-    playerService: new PlayerServiceImpl(playerRepository),
     gameService: new GameServiceImpl(gameRepository, teamRepository, clock),
   };
 };
