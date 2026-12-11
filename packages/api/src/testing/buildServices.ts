@@ -8,14 +8,17 @@ import {
   FakeTeamRepository,
 } from "./fakeRepositories.ts";
 
-/** The real services over fake repositories and a fixed clock. */
+/**
+ * The real services over fake repositories. `now` is a fixed instant, or a
+ * function for a test that moves the clock.
+ */
 export const buildServices = (
-  now = new Date("2026-12-10T18:00:00Z"),
+  now: Date | (() => Date) = new Date("2026-12-10T18:00:00Z"),
 ): Services => {
   const teamRepository = new FakeTeamRepository();
   const playerRepository = new FakePlayerRepository();
   const gameRepository = new FakeGameRepository();
-  const clock: Clock = { now: () => now };
+  const clock: Clock = { now: typeof now === "function" ? now : () => now };
   return {
     teamService: new TeamServiceImpl(teamRepository, playerRepository),
     gameService: new GameServiceImpl(gameRepository, teamRepository, clock),

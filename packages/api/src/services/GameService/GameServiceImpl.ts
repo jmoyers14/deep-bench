@@ -12,7 +12,7 @@ import {
 } from "../../data-access/tokens.ts";
 import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
-import { instantAt } from "../../time/zonedTime.ts";
+import { calendarDateIn, instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
 import { fetchTeam } from "../fetchTeam.ts";
 import type { GameDraft, GameService, Schedule } from "./GameService.ts";
@@ -73,8 +73,10 @@ export class GameServiceImpl implements GameService {
     await this.gameRepository.createMany(teamId, missingSample);
   }
 
-  // A team plays one game at a time, so a sample game whose start time is
-  // already taken (by it or by a hand-added game) counts as present.
+  // A team plays at most one game a night, so a sample game counts as present
+  // when the team already has a game that day. Matching the exact instant
+  // instead would double-book every Monday once the sample's start shifts a
+  // week (after game 1's 8:05 PM passes) and the slots no longer line up.
   private async fetchGamesAndMissingSample(
     teamId: string,
   ): Promise<{ games: Game[]; missingSample: GameRecord[] }> {
@@ -82,11 +84,11 @@ export class GameServiceImpl implements GameService {
       fetchTeam(this.teamRepository, teamId),
       this.gameRepository.list(teamId),
     ]);
-    const taken = new Set(games.map((game) => game.startsAt.getTime()));
+    const dayOf = (game: GameRecord) =>
+      calendarDateIn(game.startsAt, team.timeZone);
+    const gameDays = new Set(games.map(dayOf));
     const sample = buildSampleSchedule(this.clock.now(), team.timeZone);
-    const missingSample = sample.filter(
-      (game) => !taken.has(game.startsAt.getTime()),
-    );
+    const missingSample = sample.filter((game) => !gameDays.has(dayOf(game)));
     return { games, missingSample };
   }
 }
