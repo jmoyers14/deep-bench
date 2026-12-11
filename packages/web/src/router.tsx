@@ -5,7 +5,7 @@ import {
   createRouter,
   Outlet,
 } from "@tanstack/react-router";
-import { ThemeTestScreen } from "./screens/ThemeTestScreen.tsx";
+import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { SignedOutScreen } from "./screens/SignedOutScreen.tsx";
 
 const RootLayout = () => (
@@ -24,7 +24,7 @@ const rootRoute = createRootRoute({ component: RootLayout });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: ThemeTestScreen,
+  component: HomeScreen,
 });
 
 const routeTree = rootRoute.addChildren([indexRoute]);
