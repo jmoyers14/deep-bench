@@ -59,6 +59,20 @@ describe("POST /webhooks/sms/:teamId", () => {
     expect(repositories.messageRepository.messages).toHaveLength(1);
   });
 
+  test("an oversized body is a 413 even without a Content-Length", async () => {
+    const { post, repositories } = await setUp();
+    const body = JSON.stringify({
+      From: "+17605550199",
+      Body: "x".repeat(20_000),
+      MessageSid: "SM-big",
+    });
+
+    const response = await post(body, webhookSignatureFor("secret-a", body));
+
+    expect(response.status).toBe(413);
+    expect(repositories.messageRepository.messages).toEqual([]);
+  });
+
   test("a signed body that isn't a text message is a 400", async () => {
     const { post } = await setUp();
     const body = "not json";
