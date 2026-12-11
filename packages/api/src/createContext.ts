@@ -1,0 +1,21 @@
+import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
+import type { Context } from "./context.ts";
+import { LOGGER_TOKEN, type Logger } from "./logging/Logger.ts";
+import type { AuthService } from "./services/AuthService/AuthService.ts";
+import { AUTH_SERVICE_TOKEN, container } from "./services/index.ts";
+
+/**
+ * Runs per request: authenticates the caller and binds a request-scoped logger.
+ * Lives apart from the Context type so only the server entry imports the container.
+ */
+export const createContext = async ({
+  req,
+}: FetchCreateContextFnOptions): Promise<Context> => {
+  const authService = container.resolve<AuthService>(AUTH_SERVICE_TOKEN);
+  const auth = await authService.authenticate(req.headers.get("authorization"));
+  const log = container.resolve<Logger>(LOGGER_TOKEN).child({
+    requestId: crypto.randomUUID(),
+    userId: auth?.userId ?? null,
+  });
+  return { auth, log };
+};
