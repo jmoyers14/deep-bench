@@ -156,6 +156,45 @@ describe("GameService.create", () => {
   });
 });
 
+describe("GameService.createMany", () => {
+  test("adds the confirmed games with their rink, skipping start times already taken", async () => {
+    const { gameService, team } = await teamAt(
+      new Date("2026-12-10T18:00:00Z"),
+    );
+    await gameService.create(team.id, {
+      date: "2026-12-14",
+      time: "20:05",
+      opponent: "Pylon Kings",
+    });
+
+    const added = await gameService.createMany(team.id, [
+      {
+        date: "2026-12-14",
+        time: "20:05",
+        opponent: "Pylon Kings",
+        rink: "E Rink",
+      },
+      {
+        date: "2026-12-21",
+        time: "18:15",
+        opponent: "Sin Bin",
+        rink: "E Rink",
+      },
+      {
+        date: "2026-12-21",
+        time: "18:15",
+        opponent: "Sin Bin",
+        rink: "E Rink",
+      },
+    ]);
+
+    expect(added.map((game) => [game.opponent, game.rink])).toEqual([
+      ["Sin Bin", "E Rink"],
+    ]);
+    expect((await gameService.list(team.id)).games).toHaveLength(2);
+  });
+});
+
 describe("GameService team scoping", () => {
   const twoTeams = async () => {
     const services = buildServices(new Date("2026-12-10T18:00:00Z"));

@@ -51,7 +51,25 @@ export class GameServiceImpl implements GameService {
         "There's already a game at that date and time.",
       );
     }
-    return this.gameRepository.create(teamId, { startsAt, opponent, rink: "" });
+    const rink = draft.rink?.trim() ?? "";
+    return this.gameRepository.create(teamId, { startsAt, opponent, rink });
+  }
+
+  async createMany(teamId: string, drafts: GameDraft[]): Promise<Game[]> {
+    const team = await this.fetchTeam(teamId);
+    const games = await this.gameRepository.list(teamId);
+    const records = drafts
+      .filter((draft) => draft.opponent.trim() !== "")
+      .map((draft) => ({
+        startsAt: instantAt(draft.date, draft.time, team.timeZone),
+        opponent: draft.opponent.trim(),
+        rink: draft.rink?.trim() ?? "",
+      }));
+    const missing = this.missingFrom(games, records);
+    if (missing.length === 0) {
+      return [];
+    }
+    return this.gameRepository.createMany(teamId, missing);
   }
 
   async remove(teamId: string, gameId: string): Promise<void> {
@@ -80,10 +98,18 @@ export class GameServiceImpl implements GameService {
     return team;
   }
 
-  // A team plays one game at a time, so a sample game whose start time is
-  // already taken (by it or by a hand-added game) counts as present.
-  private missingFrom(games: Game[], sample: GameRecord[]): GameRecord[] {
+  // A team plays one game at a time, so a new game whose start time is
+  // already taken (by a saved game or an earlier one in the list) counts as
+  // present.
+  private missingFrom(games: Game[], records: GameRecord[]): GameRecord[] {
     const taken = new Set(games.map((game) => game.startsAt.getTime()));
-    return sample.filter((game) => !taken.has(game.startsAt.getTime()));
+    return records.filter((record) => {
+      const startsAt = record.startsAt.getTime();
+      if (taken.has(startsAt)) {
+        return false;
+      }
+      taken.add(startsAt);
+      return true;
+    });
   }
 }

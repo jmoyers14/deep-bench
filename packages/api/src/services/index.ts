@@ -32,12 +32,14 @@ import { rootLogger } from "../logging/pinoLogger.ts";
 import { CLOCK_TOKEN, systemClock } from "../time/Clock.ts";
 import { AuthServiceImpl } from "./AuthService/AuthServiceImpl.ts";
 import { GameServiceImpl } from "./GameService/GameServiceImpl.ts";
+import { ScheduleImportServiceImpl } from "./ScheduleImportService/ScheduleImportServiceImpl.ts";
 import { PlayerServiceImpl } from "./PlayerService/PlayerServiceImpl.ts";
 import { TeamServiceImpl } from "./TeamService/TeamServiceImpl.ts";
 import {
   AUTH_SERVICE_TOKEN,
   GAME_SERVICE_TOKEN,
   PLAYER_SERVICE_TOKEN,
+  SCHEDULE_IMPORT_SERVICE_TOKEN,
   TEAM_SERVICE_TOKEN,
 } from "./tokens.ts";
 
@@ -72,6 +74,10 @@ container.registerSingleton(AUTH_SERVICE_TOKEN, AuthServiceImpl);
 container.registerSingleton(TEAM_SERVICE_TOKEN, TeamServiceImpl);
 container.registerSingleton(PLAYER_SERVICE_TOKEN, PlayerServiceImpl);
 container.registerSingleton(GAME_SERVICE_TOKEN, GameServiceImpl);
+container.registerSingleton(
+  SCHEDULE_IMPORT_SERVICE_TOKEN,
+  ScheduleImportServiceImpl,
+);
 
 export { container };
 export * from "./tokens.ts";

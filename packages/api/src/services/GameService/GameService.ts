@@ -8,6 +8,8 @@ export interface GameDraft {
   date: CalendarDate;
   time: WallTime;
   opponent: string;
+  /** Empty when not given. */
+  rink?: string;
 }
 
 export interface Schedule {
@@ -21,6 +23,11 @@ export interface Schedule {
 export interface GameService {
   list(teamId: string): Promise<Schedule>;
   create(teamId: string, draft: GameDraft): Promise<Game>;
+  /**
+   * Adds the games an import confirmed, skipping any whose start time is
+   * already taken. Returns the games added.
+   */
+  createMany(teamId: string, drafts: GameDraft[]): Promise<Game[]>;
   remove(teamId: string, gameId: string): Promise<void>;
   /** Adds the sample games the schedule is missing, dated relative to now. */
   loadSample(teamId: string): Promise<void>;
