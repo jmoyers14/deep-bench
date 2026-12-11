@@ -70,10 +70,8 @@ The same pattern as the roster.
 - **Games card** with **Load sample schedule** and **Add a game** in the corner.
 - **Add a game** opens a draft card: Date, Time (the league's four slots:
   6:15, 7:10, 8:05, 9:00 PM), Opponent; **Save game** / **Cancel**.
-- **No games in the past.** The date picker's minimum is today. If the date and
-  slot together have already passed (today, earlier slot), a red line reads
-  "That date and time has already passed. Pick an upcoming game." and Save stays
-  disabled. The API enforces the same rule; the UI only gets there first.
+- Save is disabled until there is a date and an opponent. Past dates are
+  allowed: a captain may enter games already played.
 - **Load sample schedule** adds the eight upcoming sample games (dates relative
   to now, per `sample-data.md`), merges with any hand-added games, and keeps the
   list in date order. Same loaded/disabled behavior as the sample team.
@@ -178,11 +176,10 @@ a goalie and 4–5; can't play without a goalie or with fewer than 4 skaters.
 |---|---|---|
 | Roster | no players | Dashed box: "No teammates yet. Add your first teammate, or load the sample team." Continue disabled. |
 | Schedule | no games | Dashed box: "No games yet. Add your first game, or load the sample schedule." Go to game day disabled. |
-| Add game | date/time passed | Red line under the fields; Save disabled. |
 | Phone | no texts | "No texts yet. Pick a teammate above and send one, or play Monday's group chat." |
 | Game card | no replies | Gray "No replies yet" chip and banner. |
 | Replay | sample not loaded | Play disabled, with "The group chat replay needs the sample team and schedule." |
-| Any save or send | API error | Not in the prototype. Builder's call: keep the draft open and show the error in one red line under it, same style as the past-date message. |
+| Any save or send | API error | Not in the prototype. Builder's call: keep the draft open and show the error in one red line under it. |
 | LLM failure | | Not an error to the captain: the message lands in Needs review (`architecture.md`). |
 
 ## Look
