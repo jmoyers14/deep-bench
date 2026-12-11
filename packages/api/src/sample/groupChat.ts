@@ -85,7 +85,7 @@ export const GROUP_CHAT: GroupChatMessage[] = [
   {
     from: "+17605550108",
     sender: "Averman",
-    body: "actually wife reminded me we have a thing monday. out, sorry",
+    body: "change of plans, wife reminded me we have a thing monday. I'm out, sorry boys",
     expected: availability("out", 1, "clear", "applied"),
   },
   {
@@ -103,7 +103,7 @@ export const GROUP_CHAT: GroupChatMessage[] = [
   {
     from: "+17605550107",
     sender: "Banks",
-    body: "can't do monday but I'm in for sin bin",
+    body: "out this monday, but I'm in for sin bin next week",
     expected: availability("any", "any", "ambiguous", "review"),
   },
   {
@@ -115,7 +115,7 @@ export const GROUP_CHAT: GroupChatMessage[] = [
   {
     from: "+17605550104",
     sender: "Russ",
-    body: "knucklepuck is in for monday",
+    body: "in for monday, see you boys there",
     expected: availability("in", 1, "clear", "applied"),
   },
   {
