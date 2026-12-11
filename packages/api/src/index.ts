@@ -22,16 +22,6 @@ const corsHeadersFor = (webUrl: string): Record<string, string> => ({
   Vary: "Origin",
 });
 
-const withHeaders = (
-  response: Response,
-  headers: Record<string, string>,
-): Response => {
-  for (const [name, value] of Object.entries(headers)) {
-    response.headers.set(name, value);
-  }
-  return response;
-};
-
 const main = async (): Promise<void> => {
   const { port, webUrl } = container.resolve<ServerConfig>(SERVER_CONFIG_TOKEN);
   const { uri } = container.resolve<DatabaseConfig>(DATABASE_CONFIG_TOKEN);
@@ -41,41 +31,38 @@ const main = async (): Promise<void> => {
 
   const corsHeaders = corsHeadersFor(webUrl);
 
+  const handleTrpc = (req: Request): Promise<Response> | Response => {
+    // tRPC answers OPTIONS with 405, so the CORS preflight is handled here.
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+    return fetchRequestHandler({
+      endpoint: TRPC_ENDPOINT,
+      req,
+      router: appRouter,
+      createContext,
+      responseMeta: () => ({ headers: corsHeaders }),
+      onError: ({ error, path, ctx }) => {
+        const log = ctx?.log ?? rootLogger;
+        if (error.code === "INTERNAL_SERVER_ERROR") {
+          log.error(
+            { path, err: error.cause ?? error },
+            "unhandled request error",
+          );
+          return;
+        }
+        log.warn({ path, code: error.code }, "request error");
+      },
+    });
+  };
+
   Bun.serve({
     port,
     routes: {
       "/health": new Response("ok"),
+      [`${TRPC_ENDPOINT}/*`]: handleTrpc,
     },
-    fetch: async (req) => {
-      if (req.method === "OPTIONS") {
-        return new Response(null, { status: 204, headers: corsHeaders });
-      }
-      const { pathname } = new URL(req.url);
-      if (
-        pathname !== TRPC_ENDPOINT &&
-        !pathname.startsWith(`${TRPC_ENDPOINT}/`)
-      ) {
-        return new Response("Not found", { status: 404 });
-      }
-      const response = await fetchRequestHandler({
-        endpoint: TRPC_ENDPOINT,
-        req,
-        router: appRouter,
-        createContext,
-        onError: ({ error, path, ctx }) => {
-          const log = ctx?.log ?? rootLogger;
-          if (error.code === "INTERNAL_SERVER_ERROR") {
-            log.error(
-              { path, err: error.cause ?? error },
-              "unhandled request error",
-            );
-            return;
-          }
-          log.warn({ path, code: error.code }, "request error");
-        },
-      });
-      return withHeaders(response, corsHeaders);
-    },
+    fetch: () => new Response("Not found", { status: 404 }),
   });
   rootLogger.info({ port }, "API listening");
 };

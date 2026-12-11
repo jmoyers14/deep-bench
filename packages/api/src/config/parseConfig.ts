@@ -1,11 +1,11 @@
-import type { z, ZodType } from "zod";
+import { z, type ZodType } from "zod";
 
 export type Env = Record<string, string | undefined>;
 
 /** A config slice failed validation; the message names every offending field. */
 export class ConfigError extends Error {
-  constructor(label: string, issues: string[]) {
-    super(`invalid ${label} configuration: ${issues.join("; ")}`);
+  constructor(label: string, details: string) {
+    super(`invalid ${label} configuration:\n${details}`);
     this.name = "ConfigError";
   }
 }
@@ -22,12 +22,7 @@ export const parseConfig = <S extends ZodType>(
 ): z.infer<S> => {
   const result = schema.safeParse(raw);
   if (!result.success) {
-    throw new ConfigError(
-      label,
-      result.error.issues.map(
-        (issue) => `${issue.path.join(".")}: ${issue.message}`,
-      ),
-    );
+    throw new ConfigError(label, z.prettifyError(result.error));
   }
   return result.data;
 };

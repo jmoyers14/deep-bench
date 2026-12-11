@@ -20,8 +20,6 @@ const baseProcedure = t.procedure.use(async ({ next }) => {
   }
 });
 
-export const publicProcedure = baseProcedure;
-
 /** Requires a verified Clerk session; narrows ctx.auth to non-null. */
 export const protectedProcedure = baseProcedure.use(({ ctx, next }) => {
   if (!ctx.auth) {

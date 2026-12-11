@@ -1,4 +1,3 @@
-# `bun test` at the root doesn't read packages/api/bunfig.toml, so the
-# reflect-metadata preload tsyringe needs is repeated here.
+# `bun test` at the root doesn't read packages/api/bunfig.toml.
 [test]
-preload = ["./packages/api/node_modules/reflect-metadata/Reflect.js"]
+preload = ["./packages/api/src/testSetup.ts"]

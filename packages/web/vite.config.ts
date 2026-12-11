@@ -1,27 +1,12 @@
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 
-// Both packages read the one root .env. The browser needs the Clerk publishable
-// key under a VITE_ name, so it's derived here rather than duplicated in .env.
-const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, repoRoot, "");
-  return {
-    plugins: [react(), tailwindcss()],
-    envDir: repoRoot,
-    define: {
-      "import.meta.env.VITE_CLERK_PUBLISHABLE_KEY": JSON.stringify(
-        env.VITE_CLERK_PUBLISHABLE_KEY ?? env.CLERK_PUBLISHABLE_KEY ?? "",
-      ),
-    },
-    server: {
-      port: 5173,
-      fs: {
-        allow: [repoRoot],
-      },
-    },
-  };
+// Both packages read the one root .env. CLERK_PUBLISHABLE_ is exposed to the
+// browser by prefix (it is public by design); CLERK_SECRET_KEY doesn't match.
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  envDir: fileURLToPath(new URL("../..", import.meta.url)),
+  envPrefix: ["VITE_", "CLERK_PUBLISHABLE_"],
 });

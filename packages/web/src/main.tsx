@@ -7,7 +7,7 @@ import { router } from "./router.tsx";
 import { queryClient } from "./trpc.ts";
 import "./index.css";
 
-const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+const PUBLISHABLE_KEY = import.meta.env.CLERK_PUBLISHABLE_KEY;
 if (!PUBLISHABLE_KEY) {
   throw new Error("Missing CLERK_PUBLISHABLE_KEY in the root .env");
 }
