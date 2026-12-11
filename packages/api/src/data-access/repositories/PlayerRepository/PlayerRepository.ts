@@ -17,6 +17,9 @@ export type PlayerRecord = Omit<Player, "id" | "teamId">;
 /** Persistence for the roster. Every method takes `teamId` first and filters by it. */
 export interface PlayerRepository {
   list(teamId: string): Promise<Player[]>;
+  findById(teamId: string, playerId: string): Promise<Player | null>;
+  /** `phone` is E.164. */
+  findByPhone(teamId: string, phone: string): Promise<Player | null>;
   /** Throws DuplicateKeyError when a teammate already has that phone. */
   create(teamId: string, record: PlayerRecord): Promise<Player>;
   createMany(teamId: string, records: PlayerRecord[]): Promise<Player[]>;

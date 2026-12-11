@@ -1,6 +1,17 @@
 import { Types } from "mongoose";
 import { DuplicateKeyError } from "../data-access/errors.ts";
 import type {
+  Availability,
+  AvailabilityRecord,
+  AvailabilityRepository,
+} from "../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
+import type {
+  Message,
+  MessageChanges,
+  MessageRecord,
+  MessageRepository,
+} from "../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type {
   Game,
   GameRecord,
   GameRepository,
@@ -61,6 +72,16 @@ export class FakePlayerRepository implements PlayerRepository {
     return this.players.filter((player) => player.teamId === teamId);
   }
 
+  async findById(teamId: string, playerId: string) {
+    const roster = await this.list(teamId);
+    return roster.find((player) => player.id === playerId) ?? null;
+  }
+
+  async findByPhone(teamId: string, phone: string) {
+    const roster = await this.list(teamId);
+    return roster.find((player) => player.phone === phone) ?? null;
+  }
+
   async create(teamId: string, record: PlayerRecord) {
     const roster = await this.list(teamId);
     if (
@@ -99,6 +120,11 @@ export class FakeGameRepository implements GameRepository {
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   }
 
+  async findById(teamId: string, gameId: string) {
+    const games = await this.list(teamId);
+    return games.find((game) => game.id === gameId) ?? null;
+  }
+
   async create(teamId: string, record: GameRecord) {
     const games = await this.list(teamId);
     if (
@@ -125,6 +151,90 @@ export class FakeGameRepository implements GameRepository {
       return false;
     }
     this.games.splice(index, 1);
+    return true;
+  }
+}
+
+export class FakeMessageRepository implements MessageRepository {
+  readonly messages: Message[] = [];
+
+  async createOnce(teamId: string, record: MessageRecord) {
+    // Unique across all teams, like the Mongo index on providerMessageId.
+    if (
+      this.messages.some(
+        (message) => message.providerMessageId === record.providerMessageId,
+      )
+    ) {
+      return null;
+    }
+    const message = { id: newId(), teamId, ...record };
+    this.messages.push(message);
+    return { ...message };
+  }
+
+  async findById(teamId: string, messageId: string) {
+    const message = this.messages.find(
+      (candidate) => candidate.teamId === teamId && candidate.id === messageId,
+    );
+    return message ? { ...message } : null;
+  }
+
+  async update(teamId: string, messageId: string, changes: MessageChanges) {
+    const message = this.messages.find(
+      (candidate) => candidate.teamId === teamId && candidate.id === messageId,
+    );
+    if (!message) {
+      return null;
+    }
+    Object.assign(message, changes);
+    return { ...message };
+  }
+
+  async listRecentFromPlayer(
+    teamId: string,
+    playerId: string,
+    { before, limit }: { before: Date; limit: number },
+  ) {
+    return this.messages
+      .filter(
+        (message) =>
+          message.teamId === teamId &&
+          message.playerId === playerId &&
+          message.receivedAt < before,
+      )
+      .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime())
+      .slice(0, limit)
+      .map((message) => ({ ...message }));
+  }
+
+  async listUnresolvedReview(teamId: string) {
+    return this.messages
+      .filter(
+        (message) =>
+          message.teamId === teamId &&
+          message.outcome === "review" &&
+          message.resolvedAt === null,
+      )
+      .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())
+      .map((message) => ({ ...message }));
+  }
+}
+
+export class FakeAvailabilityRepository implements AvailabilityRepository {
+  readonly availabilities: Availability[] = [];
+
+  async saveUnlessNewer(teamId: string, record: AvailabilityRecord) {
+    const existing = this.availabilities.find(
+      (row) => row.gameId === record.gameId && row.playerId === record.playerId,
+    );
+    if (!existing) {
+      this.availabilities.push({ id: newId(), teamId, ...record });
+      return true;
+    }
+    if (existing.setAt > record.setAt) {
+      return false;
+    }
+    Object.assign(existing, record);
     return true;
   }
 }
