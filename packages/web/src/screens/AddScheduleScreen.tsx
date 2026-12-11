@@ -20,7 +20,7 @@ export const AddScheduleScreen = () => {
   const navigate = useNavigate();
   const { team, error } = useEnsuredTeam();
   const schedule = useQuery({
-    ...trpc.games.list.queryOptions(),
+    ...trpc.schedule.list.queryOptions(),
     enabled: team !== null,
   });
 
@@ -63,10 +63,10 @@ const GamesCard = ({
   timeZone: string;
 }) => {
   const loadSample = useMutation(
-    trpc.games.loadSample.mutationOptions({ onSuccess: invalidateSetup }),
+    trpc.schedule.loadSample.mutationOptions({ onSuccess: invalidateSetup }),
   );
   const remove = useMutation(
-    trpc.games.remove.mutationOptions({ onSuccess: invalidateSetup }),
+    trpc.schedule.removeGame.mutationOptions({ onSuccess: invalidateSetup }),
   );
   const [isDrafting, setIsDrafting] = useState(false);
 
@@ -120,7 +120,7 @@ const GameDraft = ({ onClose }: { onClose: () => void }) => {
   const [time, setTime] = useState(DEFAULT_GAME_SLOT);
   const [opponent, setOpponent] = useState("");
   const create = useMutation(
-    trpc.games.create.mutationOptions({
+    trpc.schedule.addGame.mutationOptions({
       onSuccess: async () => {
         await invalidateSetup();
         onClose();

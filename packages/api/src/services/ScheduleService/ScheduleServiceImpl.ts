@@ -15,10 +15,14 @@ import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
 import { fetchTeam } from "../fetchTeam.ts";
-import type { GameDraft, GameService, Schedule } from "./GameService.ts";
+import type {
+  GameDraft,
+  ScheduleService,
+  Schedule,
+} from "./ScheduleService.ts";
 
 @injectable()
-export class GameServiceImpl implements GameService {
+export class ScheduleServiceImpl implements ScheduleService {
   constructor(
     @inject(GAME_REPOSITORY_TOKEN)
     private readonly gameRepository: GameRepository,
@@ -34,7 +38,7 @@ export class GameServiceImpl implements GameService {
     return { games, isSampleLoaded: missingSample.length === 0 };
   }
 
-  async create(teamId: string, draft: GameDraft): Promise<Game> {
+  async addGame(teamId: string, draft: GameDraft): Promise<Game> {
     const opponent = draft.opponent.trim();
     if (opponent === "") {
       throw new ServiceError("BAD_REQUEST", "Enter the opponent.");
@@ -58,7 +62,7 @@ export class GameServiceImpl implements GameService {
     }
   }
 
-  async remove(teamId: string, gameId: string): Promise<void> {
+  async removeGame(teamId: string, gameId: string): Promise<void> {
     const isRemoved = await this.gameRepository.remove(teamId, gameId);
     if (!isRemoved) {
       throw new ServiceError("NOT_FOUND", "Game not found.");

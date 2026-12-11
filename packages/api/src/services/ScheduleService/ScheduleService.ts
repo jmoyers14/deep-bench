@@ -18,10 +18,10 @@ export interface Schedule {
 }
 
 /** The team's schedule. Every method takes `teamId` first. */
-export interface GameService {
+export interface ScheduleService {
   list(teamId: string): Promise<Schedule>;
-  create(teamId: string, draft: GameDraft): Promise<Game>;
-  remove(teamId: string, gameId: string): Promise<void>;
+  addGame(teamId: string, draft: GameDraft): Promise<Game>;
+  removeGame(teamId: string, gameId: string): Promise<void>;
   /** Adds the sample games the schedule is missing, dated relative to now. */
   loadSample(teamId: string): Promise<void>;
 }

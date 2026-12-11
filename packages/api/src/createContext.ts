@@ -2,11 +2,11 @@ import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
 import type { Context } from "./context.ts";
 import { LOGGER_TOKEN, type Logger } from "./logging/Logger.ts";
 import type { AuthService } from "./services/AuthService/AuthService.ts";
-import type { GameService } from "./services/GameService/GameService.ts";
+import type { ScheduleService } from "./services/ScheduleService/ScheduleService.ts";
 import {
   AUTH_SERVICE_TOKEN,
   container,
-  GAME_SERVICE_TOKEN,
+  SCHEDULE_SERVICE_TOKEN,
   PLAYER_SERVICE_TOKEN,
   TEAM_SERVICE_TOKEN,
 } from "./services/index.ts";
@@ -30,7 +30,7 @@ export const createContext = async ({
   const services = {
     teamService: container.resolve<TeamService>(TEAM_SERVICE_TOKEN),
     playerService: container.resolve<PlayerService>(PLAYER_SERVICE_TOKEN),
-    gameService: container.resolve<GameService>(GAME_SERVICE_TOKEN),
+    scheduleService: container.resolve<ScheduleService>(SCHEDULE_SERVICE_TOKEN),
   };
   return { auth, log, services };
 };

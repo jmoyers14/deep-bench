@@ -37,5 +37,5 @@ export const invalidateSetup = () =>
   Promise.all([
     queryClient.invalidateQueries(trpc.team.pathFilter()),
     queryClient.invalidateQueries(trpc.players.pathFilter()),
-    queryClient.invalidateQueries(trpc.games.pathFilter()),
+    queryClient.invalidateQueries(trpc.schedule.pathFilter()),
   ]);

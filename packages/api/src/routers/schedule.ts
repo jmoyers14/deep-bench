@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Game } from "../services/GameService/GameService.ts";
+import type { Game } from "../services/ScheduleService/ScheduleService.ts";
 import { router, teamProcedure } from "../trpc.ts";
 import { calendarDate, objectId, wallTime } from "./validators.ts";
 
@@ -11,16 +11,16 @@ const toGameView = ({ id, startsAt, opponent, rink }: Game) => ({
   rink,
 });
 
-export const gamesRouter = router({
+export const scheduleRouter = router({
   list: teamProcedure.query(async ({ ctx }) => {
-    const schedule = await ctx.services.gameService.list(ctx.teamId);
+    const schedule = await ctx.services.scheduleService.list(ctx.teamId);
     return {
       games: schedule.games.map(toGameView),
       isSampleLoaded: schedule.isSampleLoaded,
     };
   }),
 
-  create: teamProcedure
+  addGame: teamProcedure
     .input(
       z.object({
         date: calendarDate(),
@@ -29,17 +29,20 @@ export const gamesRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const game = await ctx.services.gameService.create(ctx.teamId, input);
+      const game = await ctx.services.scheduleService.addGame(
+        ctx.teamId,
+        input,
+      );
       return toGameView(game);
     }),
 
-  remove: teamProcedure
+  removeGame: teamProcedure
     .input(z.object({ gameId: objectId() }))
     .mutation(({ ctx, input }) =>
-      ctx.services.gameService.remove(ctx.teamId, input.gameId),
+      ctx.services.scheduleService.removeGame(ctx.teamId, input.gameId),
     ),
 
   loadSample: teamProcedure.mutation(({ ctx }) =>
-    ctx.services.gameService.loadSample(ctx.teamId),
+    ctx.services.scheduleService.loadSample(ctx.teamId),
   ),
 });

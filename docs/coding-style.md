@@ -29,7 +29,7 @@ sentence, fix the design before naming it.
   imperative verb (`applyAvailability`, `sendMessage`). Booleans are assertions
   (`isAmbiguous`, `hasGoalie`), never `flag` or a bare adjective.
 - **`build` constructs, `create` persists.** `buildClassifierPrompt(...)` makes
-  a value in memory; `gameService.create(teamId, draft)` writes a record.
+  a value in memory; `teamService.create(userId, draft)` writes a record.
 - **Name by role, and let the name carry what a weak type can't**: `gameId`,
   `receivedAt`, `timeoutMs`. No type suffixes (`playersArray`).
 - **Acronyms are words**: `smsWebhook`, `mcpHandler`, `llmClient`.
@@ -42,7 +42,7 @@ sentence, fix the design before naming it.
   text), *review queue*, *captain* (the signed-in user). Don't mix in "member",
   "match", "RSVP" or "attendance".
 - **tRPC**: queries are nouns or `list`/`byId`; mutations are verbs
-  (`games.create`, `availability.set`).
+  (`schedule.addGame`, `availability.set`).
 
 ## Readability
 

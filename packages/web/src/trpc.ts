@@ -43,4 +43,4 @@ type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type Team = NonNullable<RouterOutputs["team"]["current"]>;
 export type Player = RouterOutputs["players"]["list"]["players"][number];
 export type Position = Player["position"];
-export type Game = RouterOutputs["games"]["list"]["games"][number];
+export type Game = RouterOutputs["schedule"]["list"]["games"][number];

@@ -8,7 +8,7 @@ import { GameDayScreen } from "./GameDayScreen.tsx";
 export const HomeScreen = () => {
   const team = useQuery(trpc.team.current.queryOptions());
   const schedule = useQuery({
-    ...trpc.games.list.queryOptions(),
+    ...trpc.schedule.list.queryOptions(),
     enabled: Boolean(team.data),
   });
 

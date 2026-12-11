@@ -30,11 +30,11 @@ describe("teamProcedure", () => {
     await captainA.team.create({ name: "A", timeZone: PACIFIC });
     await captainB.team.create({ name: "B", timeZone: PACIFIC });
     await captainA.team.loadSample();
-    await captainA.games.loadSample();
+    await captainA.schedule.loadSample();
     const { players } = await captainA.players.list();
 
     const rosterB = await captainB.players.list();
-    const scheduleB = await captainB.games.list();
+    const scheduleB = await captainB.schedule.list();
     const removal = await captainB.players
       .remove({ playerId: players[0].id })
       .catch((error: unknown) => error);

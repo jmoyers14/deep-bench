@@ -63,7 +63,7 @@ depend on; the `Impl` is free to change behind it.
 |---|---|---|
 | `TeamService` | `fetchByOwner`, `create`, `update`, `loadSample` (adds missing sample players; names an unnamed team) | tRPC; `teamProcedure` and MCP auth resolve the team with `fetchByOwner` |
 | `PlayerService` | `list` (with whether the sample team is loaded), `create`, `remove` | tRPC roster; MCP `get_roster` |
-| `GameService` | `list` (with whether the sample schedule is loaded), `create`, `remove`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
+| `ScheduleService` | `list` (with whether the sample schedule is loaded), `addGame`, `removeGame`, `loadSample`; later `listUpcoming`, `fetchDashboard` (availability, evidence, readiness) | tRPC; MCP `list_upcoming_games`, `get_game` |
 | `AvailabilityService` | `set` (owns the newer-message-wins rule, so every source obeys it) | tRPC, MCP `set_availability`, `MessageService` |
 | `MessageService` | `receive` (verify signature → dedupe → identify → classify → decide), `listReviewQueue`, `resolve` | webhook; tRPC; MCP `list_review_queue` |
 | `DemoPhoneService` | `send`, `playGroupChat` (sign and POST to the webhook) | tRPC |
@@ -83,7 +83,7 @@ layer and a bad signature is a `ServiceError` (`UNAUTHORIZED`) the edge maps to
    export a helper so a test can reach it. Test a rule by calling the public
    method with fake repositories and a fake `LlmClient` arranged to hit that
    rule: the apply-or-review decision is tested through
-   `messageService.receive`, readiness through `gameService.fetchDashboard`. If
+   `messageService.receive`, readiness through `scheduleService.fetchDashboard`. If
    a rule is painful to reach that way, treat it as a design signal: it may be a
    concept with callers of its own (readiness moving to a `common` package once
    the web needs it). Extract it for that reason, never for the test.
