@@ -50,7 +50,7 @@ export class TeamRepositoryImpl implements TeamRepository {
       return null;
     }
     const doc = await TeamModel.findByIdAndUpdate(teamId, changes, {
-      new: true,
+      returnDocument: "after",
     }).lean<TeamDoc | null>();
     return doc ? toTeam(doc) : null;
   }
