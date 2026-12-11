@@ -24,4 +24,6 @@ export interface AvailabilityRepository {
    * whether it was written.
    */
   saveUnlessNewer(teamId: string, record: AvailabilityRecord): Promise<boolean>;
+  listForTeam(teamId: string): Promise<Availability[]>;
+  removeAllForTeam(teamId: string): Promise<void>;
 }

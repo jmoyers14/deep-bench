@@ -13,11 +13,15 @@ import {
   CLERK_CONFIG_TOKEN,
   loadClerkConfig,
 } from "../integrations/auth/clerkConfig.ts";
+import { AvailabilityRepositoryImpl } from "../data-access/repositories/AvailabilityRepository/AvailabilityRepositoryImpl.ts";
 import { GameRepositoryImpl } from "../data-access/repositories/GameRepository/GameRepositoryImpl.ts";
+import { MessageRepositoryImpl } from "../data-access/repositories/MessageRepository/MessageRepositoryImpl.ts";
 import { PlayerRepositoryImpl } from "../data-access/repositories/PlayerRepository/PlayerRepositoryImpl.ts";
 import { TeamRepositoryImpl } from "../data-access/repositories/TeamRepository/TeamRepositoryImpl.ts";
 import {
+  AVAILABILITY_REPOSITORY_TOKEN,
   GAME_REPOSITORY_TOKEN,
+  MESSAGE_REPOSITORY_TOKEN,
   PLAYER_REPOSITORY_TOKEN,
   TEAM_REPOSITORY_TOKEN,
 } from "../data-access/tokens.ts";
@@ -56,6 +60,11 @@ container.registerSingleton(AUTH_CLIENT_TOKEN, ClerkClient);
 container.registerSingleton(TEAM_REPOSITORY_TOKEN, TeamRepositoryImpl);
 container.registerSingleton(PLAYER_REPOSITORY_TOKEN, PlayerRepositoryImpl);
 container.registerSingleton(GAME_REPOSITORY_TOKEN, GameRepositoryImpl);
+container.registerSingleton(MESSAGE_REPOSITORY_TOKEN, MessageRepositoryImpl);
+container.registerSingleton(
+  AVAILABILITY_REPOSITORY_TOKEN,
+  AvailabilityRepositoryImpl,
+);
 
 container.registerSingleton(AUTH_SERVICE_TOKEN, AuthServiceImpl);
 container.registerSingleton(TEAM_SERVICE_TOKEN, TeamServiceImpl);

@@ -57,4 +57,7 @@ export interface MessageRepository {
   ): Promise<Message[]>;
   /** Unresolved messages with outcome review, oldest first. */
   listUnresolvedReview(teamId: string): Promise<Message[]>;
+  /** Every message the team line received, oldest first. */
+  listForTeam(teamId: string): Promise<Message[]>;
+  removeAllForTeam(teamId: string): Promise<void>;
 }

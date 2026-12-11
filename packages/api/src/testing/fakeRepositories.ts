@@ -218,6 +218,17 @@ export class FakeMessageRepository implements MessageRepository {
       .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())
       .map((message) => ({ ...message }));
   }
+
+  async listForTeam(teamId: string) {
+    return this.messages
+      .filter((message) => message.teamId === teamId)
+      .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())
+      .map((message) => ({ ...message }));
+  }
+
+  async removeAllForTeam(teamId: string) {
+    removeWhere(this.messages, (message) => message.teamId === teamId);
+  }
 }
 
 export class FakeAvailabilityRepository implements AvailabilityRepository {
@@ -237,4 +248,23 @@ export class FakeAvailabilityRepository implements AvailabilityRepository {
     Object.assign(existing, record);
     return true;
   }
+
+  async listForTeam(teamId: string) {
+    return this.availabilities
+      .filter((row) => row.teamId === teamId)
+      .map((row) => ({ ...row }));
+  }
+
+  async removeAllForTeam(teamId: string) {
+    removeWhere(this.availabilities, (row) => row.teamId === teamId);
+  }
 }
+
+// In place, because tests hold the arrays these fakes expose.
+const removeWhere = <T>(rows: T[], matches: (row: T) => boolean) => {
+  for (let index = rows.length - 1; index >= 0; index--) {
+    if (matches(rows[index])) {
+      rows.splice(index, 1);
+    }
+  }
+};
