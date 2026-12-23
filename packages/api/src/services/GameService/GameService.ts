@@ -59,7 +59,8 @@ export interface ReviewItem {
   messageId: string;
   /**
    * The game the captain is offered first: the one code resolved the text to,
-   * or the next game when it has none. Null when there's no game to play.
+   * or the next game when it has none. Null when there's no game to play, and
+   * for an opponent_out text, which is about a team rather than one game.
    */
   suggestedGameId: string | null;
   /** Null for a number that isn't on the roster. */

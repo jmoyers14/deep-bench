@@ -137,7 +137,9 @@ screen the phone stacks below.
 The review list sits above the games rather than inside a card: a hedged text
 may not be about the game it was filed under, so the captain decides what it
 meant and which game it's for. A text waiting for review still counts as a
-reply to its suggested game, so that game isn't "No replies yet".
+reply to its suggested game, so that game isn't "No replies yet". The exception
+is a text swearing off a team: it's about no single game, so it has no suggested
+game and counts as a reply to none.
 
 ### Right: the demo phone
 

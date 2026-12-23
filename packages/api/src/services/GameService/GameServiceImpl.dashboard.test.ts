@@ -287,6 +287,29 @@ describe("GameService.fetchDashboard: readiness", () => {
     });
   });
 
+  test("a text swearing off a team isn't a reply to any game, on the schedule or not", async () => {
+    const arranged = await teamWith(["G", "D"]);
+    const [, portman] = arranged.players;
+    for (const opponent of ["Sin Bin", null]) {
+      await storeMessage(arranged, {
+        playerId: portman.id,
+        opponent,
+        classification: {
+          ...clearReading,
+          intent: "opponent_out",
+          opponent,
+          status: null,
+        },
+      });
+    }
+
+    const { games } = await dashboardOf(arranged);
+
+    expect(games.map((game) => game.readiness.state)).toEqual(
+      Array(8).fill("no_replies"),
+    );
+  });
+
   test("each game has its own readiness", async () => {
     const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
     await allIn(arranged);
@@ -448,12 +471,13 @@ describe("GameService.fetchDashboard: needs review", () => {
         reason: "opponent_out",
         opponent: "Sin Bin",
         opponentGameCount: 2,
-        suggestedGameId: arranged.games[0].id,
+        suggestedGameId: null,
       }),
       expect.objectContaining({
         reason: "unknown_opponent",
         opponent: null,
         opponentGameCount: 0,
+        suggestedGameId: null,
       }),
     ]);
   });
