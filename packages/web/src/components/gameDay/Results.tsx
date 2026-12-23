@@ -82,12 +82,7 @@ export const Results = ({
                 isInReview={gameIdsInReview.includes(pastGame.game.id)}
                 isEditing={editingGameId === pastGame.game.id}
                 onEdit={() => setEditingGameId(pastGame.game.id)}
-                onClose={() =>
-                  // A save can land after another row was opened; leave that one be.
-                  setEditingGameId((gameId) =>
-                    gameId === pastGame.game.id ? null : gameId,
-                  )
-                }
+                onClose={() => setEditingGameId(null)}
                 teamName={teamName}
                 timeZone={timeZone}
               />
@@ -128,17 +123,22 @@ const ResultRow = ({
   teamName: string;
   timeZone: string;
 }) => {
+  const rowRef = useRef<HTMLLIElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const changeCount = useChangeCount(result && JSON.stringify(result));
 
-  // The form is about to go: hand focus back to the button that opened it.
+  // The form is about to go: hand focus back to the button that opened it,
+  // unless the captain has moved on to something outside this row.
   const close = () => {
-    editButtonRef.current?.focus();
+    const focused = document.activeElement;
+    if (focused === document.body || rowRef.current?.contains(focused)) {
+      editButtonRef.current?.focus();
+    }
     onClose();
   };
 
   return (
-    <li className="relative">
+    <li ref={rowRef} className="relative">
       {changeCount > 0 && (
         <div
           key={changeCount}
@@ -278,15 +278,13 @@ const ResultEditor = ({
   onClose: () => void;
 }) => {
   const [form, setForm] = useState(() => formForResult(result));
-  const finish = async () => {
-    await invalidateGameDay();
-    onClose();
-  };
+  // onClose goes on each mutate call instead: those callbacks are dropped once
+  // this form is gone, so a late save can't close or refocus anything.
   const save = useMutation(
-    trpc.games.setResult.mutationOptions({ onSuccess: finish }),
+    trpc.games.setResult.mutationOptions({ onSuccess: invalidateGameDay }),
   );
   const clear = useMutation(
-    trpc.games.clearResult.mutationOptions({ onSuccess: finish }),
+    trpc.games.clearResult.mutationOptions({ onSuccess: invalidateGameDay }),
   );
   const entered = resultFrom(form);
   const isBusy = save.isPending || clear.isPending;
@@ -294,7 +292,7 @@ const ResultEditor = ({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (entered && !isBusy) {
-      save.mutate({ gameId, ...entered });
+      save.mutate({ gameId, ...entered }, { onSuccess: onClose });
     }
   };
 
@@ -322,7 +320,7 @@ const ResultEditor = ({
             size="sm"
             className="max-sm:h-11"
             disabled={isBusy}
-            onClick={() => clear.mutate({ gameId })}
+            onClick={() => clear.mutate({ gameId }, { onSuccess: onClose })}
           >
             Clear result
           </Button>
