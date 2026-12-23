@@ -891,6 +891,35 @@ describe("MessageService: out against an opponent", () => {
     ).toEqual([]);
   });
 
+  test("an opponent typed with different capitalization is the same team: offered once, and all its games covered", async () => {
+    const context = await opponentSetUp();
+    const handAdded = await context.repositories.gameRepository.create(
+      context.team.id,
+      {
+        startsAt: new Date("2027-01-26T02:15:00Z"),
+        opponent: "sin bin",
+        rink: "",
+      },
+    );
+    const messageId = await sendSinBinOut(context);
+
+    const result = await context.messageService.resolve(
+      context.team.id,
+      messageId,
+      { decision: "out_for_opponent" },
+    );
+
+    const { opponents } = context.llmClient.requests[0];
+    expect(
+      opponents.filter((opponent) => opponent.toLowerCase() === "sin bin"),
+    ).toEqual(["Sin Bin"]);
+    expect(result).toEqual({ isApplied: true, updatedGameCount: 3 });
+    expect(context.statusOf(context.portman.id, handAdded.id)).toMatchObject({
+      status: "out",
+      messageId,
+    });
+  });
+
   test("a newer text about one of those games still wins", async () => {
     const context = await opponentSetUp();
     const messageId = await sendSinBinOut(context);

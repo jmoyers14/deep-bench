@@ -31,7 +31,7 @@ import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { readableDateTimeIn } from "../../time/zonedTime.ts";
 import type { AvailabilityService } from "../AvailabilityService/AvailabilityService.ts";
 import { ServiceError } from "../errors.ts";
-import { upcomingGamesVs } from "../opponentGames.ts";
+import { opponentKeyOf, upcomingGamesVs } from "../opponentGames.ts";
 import { AVAILABILITY_SERVICE_TOKEN } from "../tokens.ts";
 import { isValidWebhookSignature } from "../webhookSignature.ts";
 import type {
@@ -232,9 +232,17 @@ export class MessageServiceImpl implements MessageService {
   }
 
   // Every team on the schedule, not just the next few games: a player
-  // swearing off Sin Bin may not have a Sin Bin game for weeks.
+  // swearing off Sin Bin may not have a Sin Bin game for weeks. Each team once,
+  // spelled as in its earliest game.
   private opponentsOn(schedule: Game[]): string[] {
-    return [...new Set(schedule.map((game) => game.opponent))];
+    const opponentByKey = new Map<string, string>();
+    for (const { opponent } of schedule) {
+      const key = opponentKeyOf(opponent);
+      if (!opponentByKey.has(key)) {
+        opponentByKey.set(key, opponent);
+      }
+    }
+    return [...opponentByKey.values()];
   }
 
   // A failed call or an unusable answer returns null: the message goes to
