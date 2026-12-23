@@ -1,15 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import {
+  type Classification,
+  type FlatReading,
+  readingFrom,
+} from "../../classification/Classification.ts";
 import type { AvailabilityStatus } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
-import type {
-  Classification,
-  MessageRecord,
-} from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type { MessageRecord } from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
 import type { Position } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import { buildServices } from "../../testing/buildServices.ts";
 
 const NOW = new Date("2026-12-10T18:00:00Z"); // Thursday; game 1 is Mon Dec 14
 
-/** A team with the sample schedule and a roster of `positions`, one player each. */
+/**
+ * A team with the sample schedule and a roster of `positions`, one player each.
+ * `games` are the ones still to play.
+ */
 const teamWith = async (positions: Position[], ownerUserId = "user_a") => {
   const services = buildServices(NOW);
   const { teamService, gameService } = services;
@@ -28,7 +33,8 @@ const teamWith = async (positions: Position[], ownerUserId = "user_a") => {
     );
   }
   await gameService.loadSample(team.id);
-  const { games } = await gameService.list(team.id);
+  const schedule = await gameService.list(team.id);
+  const games = schedule.games.filter((game) => game.startsAt > NOW);
   return { ...services, team, players, games };
 };
 
@@ -50,18 +56,24 @@ const setStatus = (
     setAt: NOW,
   });
 
-const clearReading: Classification = {
-  intent: "availability",
-  gameId: null,
-  opponent: null,
-  status: "in",
-  certainty: "clear",
-  evidence: "",
+/** What the model read, a clear "in" unless told otherwise. */
+const classified = (overrides: Partial<FlatReading> = {}): Classification => ({
+  ...readingFrom({
+    intent: "availability",
+    gameId: null,
+    opponent: null,
+    status: "in",
+    result: null,
+    score: null,
+    certainty: "clear",
+    evidence: "",
+    ...overrides,
+  }),
   model: "fake-model",
   inputTokens: 1,
   outputTokens: 1,
   latencyMs: 1,
-};
+});
 
 let sid = 0;
 const storeMessage = async (
@@ -287,6 +299,28 @@ describe("GameService.fetchDashboard: readiness", () => {
     });
   });
 
+  test("a text swearing off a team isn't a reply to any game, on the schedule or not", async () => {
+    const arranged = await teamWith(["G", "D"]);
+    const [, portman] = arranged.players;
+    for (const opponent of ["Sin Bin", null]) {
+      await storeMessage(arranged, {
+        playerId: portman.id,
+        opponent,
+        classification: classified({
+          intent: "opponent_out",
+          opponent,
+          status: null,
+        }),
+      });
+    }
+
+    const { games } = await dashboardOf(arranged);
+
+    expect(games.map((game) => game.readiness.state)).toEqual(
+      Array(8).fill("no_replies"),
+    );
+  });
+
   test("each game has its own readiness", async () => {
     const arranged = await teamWith(["G", "F", "F", "F", "F", "F", "F"]);
     await allIn(arranged);
@@ -332,7 +366,7 @@ describe("GameService.fetchDashboard: players and evidence", () => {
       from: goalie.phone ?? "",
       body: "back feels good. I'm in",
       gameId,
-      classification: { ...clearReading, gameId },
+      classification: classified({ gameId }),
       outcome: "applied",
     });
     await setStatus(arranged, gameId, goalie.id, "in", message.id);
@@ -356,7 +390,7 @@ describe("GameService.fetchDashboard: needs review", () => {
       playerId: banks.id,
       from: banks.phone ?? "",
       body: "prob in",
-      classification: { ...clearReading, certainty: "ambiguous" },
+      classification: classified({ certainty: "ambiguous" }),
     });
     await storeMessage(arranged, { body: "I play goal if you ever need one" });
 
@@ -378,11 +412,7 @@ describe("GameService.fetchDashboard: needs review", () => {
       from: banks.phone ?? "",
       body: "can't do monday but I'm in for sin bin",
       gameId: sinBin.id,
-      classification: {
-        ...clearReading,
-        gameId: sinBin.id,
-        certainty: "ambiguous",
-      },
+      classification: classified({ gameId: sinBin.id, certainty: "ambiguous" }),
     });
 
     const { reviewItems } = await dashboardOf(arranged);
@@ -405,11 +435,11 @@ describe("GameService.fetchDashboard: needs review", () => {
     const fromGuy = { playerId: guy.id, from: guy.phone ?? "" };
     await storeMessage(arranged, {
       ...fromGuy,
-      classification: { ...clearReading, intent: "question", status: null },
+      classification: classified({ intent: "question", status: null }),
     });
     await storeMessage(arranged, {
       ...fromGuy,
-      classification: { ...clearReading, intent: "sub_offer", status: null },
+      classification: classified({ intent: "sub_offer", status: null }),
     });
     await storeMessage(arranged, { ...fromGuy, classification: null });
 
@@ -425,19 +455,16 @@ describe("GameService.fetchDashboard: needs review", () => {
   test("an out-vs-opponent text says which team and how many games are left against it", async () => {
     const arranged = await teamWith(["D"]);
     const [portman] = arranged.players;
-    const opponentOut = {
-      ...clearReading,
-      intent: "opponent_out" as const,
-      status: null,
-    };
+    const opponentOut = (opponent: string | null) =>
+      classified({ intent: "opponent_out", opponent });
     await storeMessage(arranged, {
       playerId: portman.id,
       opponent: "Sin Bin",
-      classification: { ...opponentOut, opponent: "Sin Bin" },
+      classification: opponentOut("Sin Bin"),
     });
     await storeMessage(arranged, {
       playerId: portman.id,
-      classification: opponentOut,
+      classification: opponentOut(null),
     });
 
     const { reviewItems } = await dashboardOf(arranged);
@@ -448,12 +475,13 @@ describe("GameService.fetchDashboard: needs review", () => {
         reason: "opponent_out",
         opponent: "Sin Bin",
         opponentGameCount: 2,
-        suggestedGameId: arranged.games[0].id,
+        suggestedGameId: null,
       }),
       expect.objectContaining({
         reason: "unknown_opponent",
         opponent: null,
         opponentGameCount: 0,
+        suggestedGameId: null,
       }),
     ]);
   });
@@ -472,7 +500,7 @@ describe("GameService.fetchDashboard: the schedule", () => {
   test("a game more than an hour past its start is off game day", async () => {
     const arranged = await teamWith(["G"]);
     await arranged.gameService.create(arranged.team.id, {
-      date: "2026-12-07",
+      date: "2026-12-09",
       time: "20:05",
       opponent: "Last week",
     });

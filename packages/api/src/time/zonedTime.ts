@@ -111,6 +111,17 @@ export const instantAt = (
   return new Date(wallAsUtc.getTime() - offset * MS_PER_MINUTE);
 };
 
+/** The same wall-clock time `days` later in that zone, across a DST change too. */
+export const daysLater = (
+  instant: Date,
+  days: number,
+  timeZone: string,
+): Date => {
+  const { hour, minute } = partsIn(instant, timeZone);
+  const date = addDays(calendarDateIn(instant, timeZone), days);
+  return instantAt(date, `${pad(hour)}:${pad(minute)}`, timeZone);
+};
+
 const readableFormatters = new Map<string, Intl.DateTimeFormat>();
 
 /** "Mon, Dec 14, 2026 at 8:05 PM": an instant as a person reads it on that zone's clock. */

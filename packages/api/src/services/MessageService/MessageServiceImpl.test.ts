@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import {
+  type FlatReading,
+  type Reading,
+  readingFrom,
+} from "../../classification/Classification.ts";
 import type { MessageClassificationRequest } from "../../integrations/llm/LlmClient.ts";
 import { buildServices } from "../../testing/buildServices.ts";
-import { FakeLlmClient, type Reading } from "../../testing/FakeLlmClient.ts";
+import { FakeLlmClient } from "../../testing/FakeLlmClient.ts";
 import { webhookSignatureFor } from "../webhookSignature.ts";
 
 const PACIFIC = "America/Los_Angeles";
@@ -13,15 +18,18 @@ const AVERMAN = "+17605550108";
 const PORTMAN = "+17605550103";
 const UNKNOWN_NUMBER = "+17605550199";
 
-const reading = (overrides: Partial<Reading>): Reading => ({
-  intent: "availability",
-  gameId: null,
-  opponent: null,
-  status: "in",
-  certainty: "clear",
-  evidence: "in",
-  ...overrides,
-});
+const reading = (overrides: Partial<FlatReading>): Reading =>
+  readingFrom({
+    intent: "availability",
+    gameId: null,
+    opponent: null,
+    status: "in",
+    result: null,
+    score: null,
+    certainty: "clear",
+    evidence: "in",
+    ...overrides,
+  });
 
 const deferred = <T>() => {
   let resolve: (value: T) => void = () => {};
@@ -213,7 +221,7 @@ describe("MessageService.receive: dedupe and identify", () => {
 });
 
 describe("MessageService.receive: what the model is given", () => {
-  test("the model sees the next three games, the send time on the team's clock, and the sender's earlier texts", async () => {
+  test("the model sees the next three games, none played yet, the send time on the team's clock, and the sender's earlier texts", async () => {
     const { messageService, signedDelivery, llmClient, games, advanceMinutes } =
       await setUp();
     await messageService.receive(signedDelivery(AVERMAN, "first"));
@@ -225,10 +233,19 @@ describe("MessageService.receive: what the model is given", () => {
     expect(request.body).toBe("second");
     expect(request.sentAt).toBe("Thu, Dec 10, 2026 at 10:05 AM");
     expect(request.games).toEqual([
-      { id: games[0].id, label: "Mon, Dec 14, 2026 at 8:05 PM vs Pylon Kings" },
-      { id: games[1].id, label: "Mon, Dec 21, 2026 at 6:15 PM vs Sin Bin" },
+      {
+        id: games[0].id,
+        isPlayed: false,
+        label: "Mon, Dec 14, 2026 at 8:05 PM vs Pylon Kings",
+      },
+      {
+        id: games[1].id,
+        isPlayed: false,
+        label: "Mon, Dec 21, 2026 at 6:15 PM vs Sin Bin",
+      },
       {
         id: games[2].id,
+        isPlayed: false,
         label: "Mon, Dec 28, 2026 at 9:00 PM vs Five Hole Society",
       },
     ]);
@@ -237,14 +254,19 @@ describe("MessageService.receive: what the model is given", () => {
     ]);
   });
 
-  test("games that have started are not offered", async () => {
+  test("a game that has started is offered as played, not as one to play", async () => {
     const { messageService, signedDelivery, llmClient, games, setNow } =
       await setUp();
     setNow(new Date("2026-12-15T05:00:00Z")); // during game 1
 
     await messageService.receive(signedDelivery(AVERMAN, "in"));
 
-    expect(llmClient.requests[0].games.map((game) => game.id)).toEqual([
+    const offered = llmClient.requests[0].games;
+    expect(offered.filter((game) => game.isPlayed)).toMatchObject([
+      { id: games[0].id },
+    ]);
+    const toPlay = offered.filter((game) => !game.isPlayed);
+    expect(toPlay.map((game) => game.id)).toEqual([
       games[1].id,
       games[2].id,
       games[3].id,
@@ -311,8 +333,6 @@ describe("MessageService.receive: decide", () => {
     expect(storedMessages()[0].classification).toEqual({
       intent: "chatter",
       gameId: null,
-      opponent: null,
-      status: null,
       certainty: "clear",
       evidence: "",
       model: "fake-model",
@@ -826,15 +846,20 @@ describe("MessageService: out against an opponent", () => {
 
   test("an opponent the model wasn't offered is treated as none", async () => {
     const context = await opponentSetUp();
-    context.replyWith({ ...context.sinBinOut, opponent: "Anaheim Ducks" });
+    context.replyWith(
+      reading({ intent: "opponent_out", opponent: "Anaheim Ducks" }),
+    );
 
     await context.messageService.receive(
       context.signedDelivery(PORTMAN, "never playing the ducks again"),
     );
 
     const [stored] = context.storedMessages();
-    expect(stored.classification?.opponent).toBeNull();
-    expect(stored).toMatchObject({ outcome: "review", opponent: null });
+    expect(stored).toMatchObject({
+      outcome: "review",
+      opponent: null,
+      classification: { opponent: null },
+    });
     const resolving = context.messageService.resolve(
       context.team.id,
       stored.id,
@@ -889,6 +914,35 @@ describe("MessageService: out against an opponent", () => {
     expect(
       await context.messageService.listReviewQueue(context.team.id),
     ).toEqual([]);
+  });
+
+  test("an opponent typed with different capitalization is the same team: offered once, and all its games covered", async () => {
+    const context = await opponentSetUp();
+    const handAdded = await context.repositories.gameRepository.create(
+      context.team.id,
+      {
+        startsAt: new Date("2027-01-26T02:15:00Z"),
+        opponent: "sin bin",
+        rink: "",
+      },
+    );
+    const messageId = await sendSinBinOut(context);
+
+    const result = await context.messageService.resolve(
+      context.team.id,
+      messageId,
+      { decision: "out_for_opponent" },
+    );
+
+    const { opponents } = context.llmClient.requests[0];
+    expect(
+      opponents.filter((opponent) => opponent.toLowerCase() === "sin bin"),
+    ).toEqual(["Sin Bin"]);
+    expect(result).toEqual({ isApplied: true, updatedGameCount: 3 });
+    expect(context.statusOf(context.portman.id, handAdded.id)).toMatchObject({
+      status: "out",
+      messageId,
+    });
   });
 
   test("a newer text about one of those games still wins", async () => {

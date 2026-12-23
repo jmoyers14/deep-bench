@@ -54,3 +54,7 @@ export type ReviewItem = Dashboard["reviewItems"][number];
 export type ReviewReason = ReviewItem["reason"];
 export type ThreadMessage = RouterOutputs["demoPhone"]["thread"][number];
 export type ThreadTag = ThreadMessage["tag"];
+export type GameResult = Extract<
+  ThreadTag,
+  { outcome: "result_saved" }
+>["result"];

@@ -15,6 +15,7 @@ import type {
   Game,
   GameRecord,
   GameRepository,
+  GameResult,
 } from "../data-access/repositories/GameRepository/GameRepository.ts";
 import type {
   Player,
@@ -117,7 +118,8 @@ export class FakeGameRepository implements GameRepository {
   async list(teamId: string) {
     return this.games
       .filter((game) => game.teamId === teamId)
-      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+      .map((game) => ({ ...game }));
   }
 
   async findById(teamId: string, gameId: string) {
@@ -134,13 +136,52 @@ export class FakeGameRepository implements GameRepository {
     ) {
       throw new DuplicateKeyError();
     }
-    const game = { id: newId(), teamId, ...record };
+    const game = {
+      id: newId(),
+      teamId,
+      ...record,
+      result: record.result ?? null,
+    };
     this.games.push(game);
-    return game;
+    return { ...game };
   }
 
   async createMany(teamId: string, records: GameRecord[]) {
     return Promise.all(records.map((record) => this.create(teamId, record)));
+  }
+
+  async setResult(teamId: string, gameId: string, result: GameResult | null) {
+    const game = this.stored(teamId, gameId);
+    if (!game) {
+      return false;
+    }
+    game.result = result;
+    return true;
+  }
+
+  async fillInResult(teamId: string, gameId: string, result: GameResult) {
+    const game = this.stored(teamId, gameId);
+    if (!game) {
+      return false;
+    }
+    const saved = game.result;
+    const isMissingThisScore =
+      saved?.outcome === result.outcome &&
+      saved.ourScore === null &&
+      result.ourScore !== null;
+    if (saved && !isMissingThisScore) {
+      return false;
+    }
+    game.result = result;
+    return true;
+  }
+
+  async clearResultsFromTexts(teamId: string) {
+    for (const game of this.games) {
+      if (game.teamId === teamId && game.result?.source === "sms") {
+        game.result = null;
+      }
+    }
   }
 
   async remove(teamId: string, gameId: string) {
@@ -152,6 +193,12 @@ export class FakeGameRepository implements GameRepository {
     }
     this.games.splice(index, 1);
     return true;
+  }
+
+  private stored(teamId: string, gameId: string) {
+    return this.games.find(
+      (game) => game.teamId === teamId && game.id === gameId,
+    );
   }
 }
 

@@ -3,9 +3,30 @@ import { injectable } from "tsyringe";
 import { rethrowDuplicateKey } from "../../errors.ts";
 import { isObjectId, toId } from "../../ids.ts";
 import { GameModel } from "../../models/Game.ts";
-import type { Game, GameRecord, GameRepository } from "./GameRepository.ts";
+import type {
+  Game,
+  GameRecord,
+  GameRepository,
+  GameResult,
+} from "./GameRepository.ts";
 
-type GameDoc = GameRecord & { _id: Types.ObjectId; teamId: Types.ObjectId };
+type GameResultDoc = Omit<GameResult, "messageId"> & {
+  messageId: Types.ObjectId | null;
+};
+
+type GameDoc = Omit<GameRecord, "result"> & {
+  _id: Types.ObjectId;
+  teamId: Types.ObjectId;
+  result?: GameResultDoc | null;
+};
+
+const toGameResult = (doc: GameResultDoc): GameResult => ({
+  outcome: doc.outcome,
+  ourScore: doc.ourScore,
+  theirScore: doc.theirScore,
+  source: doc.source,
+  messageId: doc.messageId ? toId(doc.messageId) : null,
+});
 
 const toGame = (doc: GameDoc): Game => ({
   id: toId(doc._id),
@@ -13,6 +34,7 @@ const toGame = (doc: GameDoc): Game => ({
   startsAt: doc.startsAt,
   opponent: doc.opponent,
   rink: doc.rink,
+  result: doc.result ? toGameResult(doc.result) : null,
 });
 
 @injectable()
@@ -36,9 +58,9 @@ export class GameRepositoryImpl implements GameRepository {
   }
 
   async create(teamId: string, record: GameRecord): Promise<Game> {
-    const doc = await GameModel.create({ teamId, ...record }).catch(
-      rethrowDuplicateKey,
-    );
+    const doc = await new GameModel({ teamId, ...record })
+      .save()
+      .catch(rethrowDuplicateKey);
     return toGame(doc.toObject() as GameDoc);
   }
 
@@ -47,6 +69,55 @@ export class GameRepositoryImpl implements GameRepository {
       records.map((record) => ({ teamId, ...record })),
     );
     return docs.map((doc) => toGame(doc.toObject() as GameDoc));
+  }
+
+  async setResult(
+    teamId: string,
+    gameId: string,
+    result: GameResult | null,
+  ): Promise<boolean> {
+    if (!isObjectId(gameId)) {
+      return false;
+    }
+    const update = await GameModel.updateOne(
+      { _id: gameId, teamId },
+      { $set: { result } },
+    );
+    return update.matchedCount === 1;
+  }
+
+  async fillInResult(
+    teamId: string,
+    gameId: string,
+    result: GameResult,
+  ): Promise<boolean> {
+    if (!isObjectId(gameId)) {
+      return false;
+    }
+    const isMissingThisScore = {
+      "result.outcome": result.outcome,
+      "result.ourScore": null,
+    };
+    const update = await GameModel.updateOne(
+      {
+        _id: gameId,
+        teamId,
+        // `result: null` also matches games saved before results existed.
+        $or:
+          result.ourScore === null
+            ? [{ result: null }]
+            : [{ result: null }, isMissingThisScore],
+      },
+      { $set: { result } },
+    );
+    return update.matchedCount === 1;
+  }
+
+  async clearResultsFromTexts(teamId: string): Promise<void> {
+    await GameModel.updateMany(
+      { teamId, "result.source": "sms" },
+      { $set: { result: null } },
+    );
   }
 
   async remove(teamId: string, gameId: string): Promise<boolean> {
