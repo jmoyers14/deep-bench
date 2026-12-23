@@ -22,9 +22,10 @@ export type ReviewDecision = "in" | "out" | "out_for_opponent" | "dismiss";
 export interface ReviewResolution {
   decision: ReviewDecision;
   /**
-   * The game "in" or "out" applies to (ignored by the other decisions), when the captain picks a different one
+   * The game "in" or "out" applies to, when the captain picks a different one
    * than the message's (the model may not have named one, and the 7-day
-   * default can be the wrong game). Defaults to the message's game.
+   * default can be the wrong game). Defaults to the message's game. Other
+   * decisions ignore it.
    */
   gameId?: string;
 }

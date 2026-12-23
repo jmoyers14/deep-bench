@@ -293,8 +293,12 @@ export class GameServiceImpl implements GameService {
   }
 
   // A text with no game, or one for a game no longer on game day, is offered
-  // for the next game: the one the 7-day default would have picked.
+  // for the next game: the one the 7-day default would have picked. One
+  // swearing off a team is about no single game, so it's a reply to none.
   private suggestedGameFor(message: Message, gameDay: Game[]): string | null {
+    if (message.classification?.intent === "opponent_out") {
+      return null;
+    }
     const isOnGameDay = gameDay.some((game) => game.id === message.gameId);
     return isOnGameDay ? message.gameId : (gameDay[0]?.id ?? null);
   }
