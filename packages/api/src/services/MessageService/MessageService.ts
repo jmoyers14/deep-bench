@@ -1,4 +1,5 @@
 import type { Reading } from "../../classification/Classification.ts";
+import type { GameScoreline } from "../../data-access/repositories/GameRepository/GameRepository.ts";
 
 /** One webhook call, exactly as it arrived. */
 export interface SmsDelivery {
@@ -9,22 +10,22 @@ export interface SmsDelivery {
   signature: string | null;
 }
 
-/**
- * "in" / "out" for one game; "out_for_opponent" marks the player out for every
- * upcoming game vs the team an opponent_out text named.
- */
-export type ReviewDecision = "in" | "out" | "out_for_opponent" | "dismiss";
-
-export interface ReviewResolution {
-  decision: ReviewDecision;
-  /**
-   * The game "in" or "out" applies to, when the captain picks a different one
-   * than the message's (the model may not have named one, and the 7-day
-   * default can be the wrong game). Defaults to the message's game. Other
-   * decisions ignore it.
-   */
-  gameId?: string;
-}
+/** What the captain decided a review item meant. */
+export type ReviewResolution =
+  | {
+      decision: "in" | "out";
+      /**
+       * The game it applies to, when the captain picks a different one than the
+       * message's (the model may not have named one, and the 7-day default can
+       * be the wrong game). Defaults to the message's game.
+       */
+      gameId?: string;
+    }
+  /** Out for every upcoming game vs the team an opponent_out text named. */
+  | { decision: "out_for_opponent" }
+  /** How a played game ended, for a game_result text. */
+  | { decision: "result"; gameId: string; result: GameScoreline }
+  | { decision: "dismiss" };
 
 /** What resolving a review item changed. */
 export interface ReviewOutcome {
@@ -33,7 +34,7 @@ export interface ReviewOutcome {
    * and for "dismiss", which applies none.
    */
   isApplied: boolean;
-  /** How many games' availability the decision changed. */
+  /** How many games the decision changed: their availability, or a result. */
   updatedGameCount: number;
 }
 
@@ -68,7 +69,10 @@ export interface MessageService {
    * status to the message's player, for the chosen game or else the
    * message's, as that message (so a newer text still wins);
    * "out_for_opponent" applies "out" the same way to every upcoming game vs
-   * the message's opponent; "dismiss" only clears it. The item leaves the
+   * the message's opponent; "result" saves how the chosen game ended, over any
+   * result already there, quoting the text only if it said exactly that;
+   * "dismiss" only clears it. A game_result text takes only "result" or
+   * "dismiss", and no other text takes "result". The item leaves the
    * queue either way; `isApplied` is false when a status said later was kept,
    * so the captain can be told. NOT_FOUND for another team's message.
    */

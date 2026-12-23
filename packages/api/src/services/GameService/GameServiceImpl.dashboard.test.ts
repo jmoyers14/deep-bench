@@ -63,6 +63,8 @@ const classified = (overrides: Partial<FlatReading> = {}): Classification => ({
     gameId: null,
     opponent: null,
     status: "in",
+    result: null,
+    score: null,
     certainty: "clear",
     evidence: "",
     ...overrides,

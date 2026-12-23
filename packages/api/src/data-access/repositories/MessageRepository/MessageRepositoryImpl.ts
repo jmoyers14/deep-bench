@@ -40,6 +40,10 @@ const toClassification = (doc: ClassificationDoc): Classification => ({
     evidence: doc.evidence,
     status: doc.status ?? null,
     opponent: doc.opponent ?? null,
+    result: doc.result ?? null,
+    score: doc.score
+      ? { first: doc.score.first, second: doc.score.second }
+      : null,
   }),
   model: doc.model,
   inputTokens: doc.inputTokens,

@@ -21,7 +21,7 @@ import {
 // one-line message well, and the certainty rule sends anything unclear to a
 // person anyway.
 const CLASSIFIER_MODEL = "claude-haiku-5-5";
-// The answer is six short fields.
+// The answer is eight short fields.
 const CLASSIFIER_MAX_TOKENS = 1_024;
 
 /**

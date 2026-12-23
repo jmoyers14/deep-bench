@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readingFrom } from "../../classification/Classification.ts";
 import { GROUP_CHAT } from "../../sample/groupChat.ts";
 import { buildServices } from "../../testing/buildServices.ts";
 import { FakeLlmClient } from "../../testing/FakeLlmClient.ts";
@@ -238,15 +239,17 @@ describe("DemoPhoneService.playGroupChat", () => {
         throw new Error(`no scripted reading for "${body}"`);
       }
       const { intent, status, gameNumber, certainty, opponent } = expected;
-      return {
+      return readingFrom({
         intent,
         status: status === "any" ? "out" : status,
         gameId:
           typeof gameNumber === "number" ? games[gameNumber - 1].id : null,
         opponent,
+        result: null,
+        score: null,
         certainty,
         evidence: body,
-      };
+      });
     };
 
     await demoPhoneService.playGroupChat(teamA.id);
@@ -320,6 +323,85 @@ describe("DemoPhoneService.reset", () => {
       games: [gameB],
     } = await gameService.fetchDashboard(teamB.id);
     expect(gameB.counts.goaliesIn).toBe(1);
+  });
+});
+
+describe("DemoPhoneService: game results", () => {
+  /** Texts Averman sends, each read as a result; the latest sample game is vs Sin Bin. */
+  const resultSetUp = async () => {
+    const context = await setUp();
+    const { teamA, demoPhoneService, llmClient } = context;
+    const averman = await context.playerNamed(teamA.id, "Lester Averman");
+    const text = async (
+      result: "win" | "loss" | null,
+      numbers: [number, number] | null,
+    ) => {
+      llmClient.reply = () => ({
+        intent: "game_result",
+        gameId: null,
+        result,
+        score: numbers && { first: numbers[0], second: numbers[1] },
+        certainty: "clear",
+        evidence: "",
+      });
+      await demoPhoneService.send(teamA.id, {
+        senderId: averman.id,
+        body: "result",
+      });
+      const thread = await demoPhoneService.listThread(teamA.id);
+      return thread.at(-1)?.tag;
+    };
+    return { ...context, text };
+  };
+
+  test("the thread says what each result text did: saved, no change, or why it waits", async () => {
+    const { text } = await resultSetUp();
+
+    expect(await text(null, [5, 3])).toMatchObject({
+      outcome: "review",
+      reason: "result_no_winner",
+    });
+    expect(await text("loss", [5, 3])).toEqual({
+      outcome: "result_saved",
+      result: { outcome: "loss", ourScore: 3, theirScore: 5 },
+      opponent: "Sin Bin",
+    });
+    expect(await text("loss", null)).toEqual({
+      outcome: "result_unchanged",
+      opponent: "Sin Bin",
+    });
+    expect(await text("win", [5, 3])).toMatchObject({
+      outcome: "review",
+      reason: "result_conflict",
+    });
+  });
+
+  test("Reset clears results that came from texts, not the captain's own or another team's", async () => {
+    const { text, demoPhoneService, gameService, teamA, teamB, repositories } =
+      await resultSetUp();
+    await text("win", [5, 3]);
+    const [, latestB] = await repositories.gameRepository.list(teamB.id);
+    const theirs = {
+      outcome: "win",
+      ourScore: 2,
+      theirScore: 1,
+      source: "sms",
+      messageId: "64b000000000000000000001",
+    } as const;
+    await repositories.gameRepository.setResult(teamB.id, latestB.id, theirs);
+
+    await demoPhoneService.reset(teamA.id);
+
+    const { pastGames } = await gameService.fetchDashboard(teamA.id);
+    expect(pastGames).toMatchObject([
+      { game: { opponent: "Sin Bin" }, result: null },
+      { result: { outcome: "win", evidence: { source: "manual" } } },
+    ]);
+    const stored = await repositories.gameRepository.findById(
+      teamB.id,
+      latestB.id,
+    );
+    expect(stored?.result).toEqual(theirs);
   });
 });
 

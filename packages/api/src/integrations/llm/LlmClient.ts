@@ -5,6 +5,8 @@ export interface OfferedGame {
   id: string;
   /** Date, time and opponent on the team's wall clock, e.g. "Mon, Dec 14, 2026 at 8:05 PM vs Pylon Kings". */
   label: string;
+  /** It has started: a result can be about it, availability can't. */
+  isPlayed: boolean;
 }
 
 export interface EarlierMessage {
@@ -32,7 +34,7 @@ export interface MessageClassificationRequest {
  * be used (refusal, truncation, invalid output); callers decide how to recover.
  */
 export interface LlmClient {
-  /** Reads one teammate's text: intent, status, which offered game, how clearly. */
+  /** Reads one teammate's text: its intent, what it says, which offered game, how clearly. */
   classifyMessage(
     request: MessageClassificationRequest,
   ): Promise<Classification>;

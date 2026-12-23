@@ -10,7 +10,10 @@ export interface Message {
   playerId: string | null;
   /**
    * The game code resolved the message to: the one the model named, else the
-   * next game within 7 days. Null for an unknown sender or when neither exists.
+   * next game within 7 days, or for a result the last one within 7 days. Null
+   * for an unknown sender, when neither exists, or when the model named a game
+   * the text can't be about (a result for one not started, availability for one
+   * played).
    */
   gameId: string | null;
   /**

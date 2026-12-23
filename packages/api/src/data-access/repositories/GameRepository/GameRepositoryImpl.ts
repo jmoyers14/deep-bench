@@ -86,6 +86,40 @@ export class GameRepositoryImpl implements GameRepository {
     return update.matchedCount === 1;
   }
 
+  async fillInResult(
+    teamId: string,
+    gameId: string,
+    result: GameResult,
+  ): Promise<boolean> {
+    if (!isObjectId(gameId)) {
+      return false;
+    }
+    const isMissingThisScore = {
+      "result.outcome": result.outcome,
+      "result.ourScore": null,
+    };
+    const update = await GameModel.updateOne(
+      {
+        _id: gameId,
+        teamId,
+        // `result: null` also matches games saved before results existed.
+        $or:
+          result.ourScore === null
+            ? [{ result: null }]
+            : [{ result: null }, isMissingThisScore],
+      },
+      { $set: { result } },
+    );
+    return update.matchedCount === 1;
+  }
+
+  async clearResultsFromTexts(teamId: string): Promise<void> {
+    await GameModel.updateMany(
+      { teamId, "result.source": "sms" },
+      { $set: { result: null } },
+    );
+  }
+
   async remove(teamId: string, gameId: string): Promise<boolean> {
     if (!isObjectId(gameId)) {
       return false;

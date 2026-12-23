@@ -125,6 +125,26 @@ describe("threadTagCopyFor", () => {
   });
 });
 
+describe("threadTagCopyFor: results", () => {
+  test("a saved result reads with our score first, or with no score when none was given", () => {
+    const labelFor = (ourScore: number | null, theirScore: number | null) =>
+      threadTagCopyFor({
+        outcome: "result_saved",
+        result: { outcome: "loss", ourScore, theirScore },
+        opponent: "Sin Bin",
+      }).label;
+
+    expect(labelFor(3, 5)).toBe("Loss 3–5 · vs Sin Bin");
+    expect(labelFor(null, null)).toBe("Loss · vs Sin Bin");
+  });
+
+  test("a repeat says the result was already saved", () => {
+    expect(
+      threadTagCopyFor({ outcome: "result_unchanged", opponent: "Sin Bin" }),
+    ).toEqual({ label: "Result already saved · vs Sin Bin", tone: "plain" });
+  });
+});
+
 describe("opponentOutActionLabelFor", () => {
   test("counts the games it covers", () => {
     expect(opponentOutActionLabelFor("Sin Bin", 2)).toBe(

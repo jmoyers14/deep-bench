@@ -24,6 +24,8 @@ const reading = (overrides: Partial<FlatReading>): Reading =>
     gameId: null,
     opponent: null,
     status: "in",
+    result: null,
+    score: null,
     certainty: "clear",
     evidence: "in",
     ...overrides,
@@ -219,7 +221,7 @@ describe("MessageService.receive: dedupe and identify", () => {
 });
 
 describe("MessageService.receive: what the model is given", () => {
-  test("the model sees the next three games, the send time on the team's clock, and the sender's earlier texts", async () => {
+  test("the model sees the next three games, none played yet, the send time on the team's clock, and the sender's earlier texts", async () => {
     const { messageService, signedDelivery, llmClient, games, advanceMinutes } =
       await setUp();
     await messageService.receive(signedDelivery(AVERMAN, "first"));
@@ -231,10 +233,19 @@ describe("MessageService.receive: what the model is given", () => {
     expect(request.body).toBe("second");
     expect(request.sentAt).toBe("Thu, Dec 10, 2026 at 10:05 AM");
     expect(request.games).toEqual([
-      { id: games[0].id, label: "Mon, Dec 14, 2026 at 8:05 PM vs Pylon Kings" },
-      { id: games[1].id, label: "Mon, Dec 21, 2026 at 6:15 PM vs Sin Bin" },
+      {
+        id: games[0].id,
+        isPlayed: false,
+        label: "Mon, Dec 14, 2026 at 8:05 PM vs Pylon Kings",
+      },
+      {
+        id: games[1].id,
+        isPlayed: false,
+        label: "Mon, Dec 21, 2026 at 6:15 PM vs Sin Bin",
+      },
       {
         id: games[2].id,
+        isPlayed: false,
         label: "Mon, Dec 28, 2026 at 9:00 PM vs Five Hole Society",
       },
     ]);
@@ -243,14 +254,19 @@ describe("MessageService.receive: what the model is given", () => {
     ]);
   });
 
-  test("games that have started are not offered", async () => {
+  test("a game that has started is offered as played, not as one to play", async () => {
     const { messageService, signedDelivery, llmClient, games, setNow } =
       await setUp();
     setNow(new Date("2026-12-15T05:00:00Z")); // during game 1
 
     await messageService.receive(signedDelivery(AVERMAN, "in"));
 
-    expect(llmClient.requests[0].games.map((game) => game.id)).toEqual([
+    const offered = llmClient.requests[0].games;
+    expect(offered.filter((game) => game.isPlayed)).toMatchObject([
+      { id: games[0].id },
+    ]);
+    const toPlay = offered.filter((game) => !game.isPlayed);
+    expect(toPlay.map((game) => game.id)).toEqual([
       games[1].id,
       games[2].id,
       games[3].id,

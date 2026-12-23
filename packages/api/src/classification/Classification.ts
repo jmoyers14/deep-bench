@@ -28,12 +28,33 @@ export interface OpponentOutReading extends BaseReading {
   opponent: string | null;
 }
 
+/** How a game ended. */
+export type ReadResult = "win" | "loss" | "tie";
+
+/**
+ * The two numbers of a score in the order written. Which one is ours is not
+ * the model's to say: people write "lost 5-3" and "lost 3-5" for the same game.
+ */
+export interface ReadScore {
+  first: number;
+  second: number;
+}
+
+/** How a game the team played ended. */
+export interface GameResultReading extends BaseReading {
+  intent: "game_result";
+  /** Null when the text doesn't say who won ("5-3 final"). */
+  result: ReadResult | null;
+  score: ReadScore | null;
+}
+
 /** Texts whose intent is all code needs. */
 export interface OtherReading extends BaseReading {
   intent: "sub_offer" | "question" | "chatter";
 }
 
-export type Reading = AvailabilityReading | OpponentOutReading | OtherReading;
+export type Reading =
+  AvailabilityReading | OpponentOutReading | GameResultReading | OtherReading;
 export type Intent = Reading["intent"];
 
 /** The model call behind a reading, and what it cost. */
@@ -51,6 +72,8 @@ export interface FlatReading extends BaseReading {
   intent: Intent;
   status: ReadStatus | null;
   opponent: string | null;
+  result: ReadResult | null;
+  score: ReadScore | null;
 }
 
 /** The reading for a flat one's intent, without the fields that don't belong to it. */
@@ -61,6 +84,8 @@ export const readingFrom = ({
   evidence,
   status,
   opponent,
+  result,
+  score,
 }: FlatReading): Reading => {
   const base = { gameId, certainty, evidence };
   switch (intent) {
@@ -68,6 +93,8 @@ export const readingFrom = ({
       return { ...base, intent, status };
     case "opponent_out":
       return { ...base, intent, opponent };
+    case "game_result":
+      return { ...base, intent, result, score };
     case "sub_offer":
     case "question":
     case "chatter":

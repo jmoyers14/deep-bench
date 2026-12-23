@@ -59,6 +59,7 @@ export const buildServices = (
     gameRepository,
     repositories.messageRepository,
     availabilityService,
+    gameService,
     llmClient,
     clock,
     silentLogger,
