@@ -14,6 +14,7 @@ export type ThreadTag =
       opponent: string | null;
       isResolved: boolean;
     }
+  | { outcome: "superseded" }
   | { outcome: "ignored" };
 
 export interface ThreadMessage {

@@ -8,9 +8,12 @@ import { UNKNOWN_SENDER } from "./DemoPhoneService.ts";
 const NOW = new Date("2026-12-10T18:00:00Z"); // Thursday; game 1 is Mon Dec 14
 
 /** Two captains sharing one store; team A has the sample team and schedule. */
-const setUp = async ({ loadSample = true } = {}) => {
+const setUp = async ({
+  loadSample = true,
+  now = (): Date => NOW,
+}: { loadSample?: boolean; now?: () => Date } = {}) => {
   const llmClient = new FakeLlmClient();
-  const built = buildServices(NOW, { llmClient });
+  const built = buildServices(now, { llmClient });
   const { teamService, gameService } = built;
   const create = (ownerUserId: string) =>
     teamService.create(ownerUserId, {
@@ -97,6 +100,62 @@ describe("DemoPhoneService.send", () => {
     ]);
   });
 
+  test("an 'in' that lands after a newer 'out' says the newer status was kept, not that it was off topic", async () => {
+    let receivedAt = new Date("2026-12-10T18:05:00Z");
+    const { demoPhoneService, llmClient, teamA, playerNamed, gamesOf } =
+      await setUp({ now: () => receivedAt });
+    const averman = await playerNamed(teamA.id, "Lester Averman");
+    const [pylonKings] = await gamesOf(teamA.id);
+    llmClient.reply = (request) => ({
+      intent: "availability",
+      gameId: pylonKings.id,
+      opponent: null,
+      status: request.body === "actually out" ? "out" : "in",
+      certainty: "clear",
+      evidence: request.body,
+    });
+    await demoPhoneService.send(teamA.id, {
+      senderId: averman.id,
+      body: "actually out",
+    });
+    receivedAt = new Date("2026-12-10T18:00:00Z");
+
+    await demoPhoneService.send(teamA.id, {
+      senderId: averman.id,
+      body: "I'm in monday",
+    });
+
+    const thread = await demoPhoneService.listThread(teamA.id);
+    const tagOf = (body: string) =>
+      thread.find((message) => message.body === body)?.tag;
+    expect(tagOf("I'm in monday")).toEqual({ outcome: "superseded" });
+    expect(tagOf("actually out")).toMatchObject({
+      outcome: "applied",
+      status: "out",
+    });
+  });
+
+  test("chatter is still tagged as not about a game", async () => {
+    const { demoPhoneService, llmClient, teamA, playerNamed } = await setUp();
+    const averman = await playerNamed(teamA.id, "Lester Averman");
+    llmClient.reply = () => ({
+      intent: "chatter",
+      gameId: null,
+      opponent: null,
+      status: null,
+      certainty: "clear",
+      evidence: "nice goal last week",
+    });
+
+    await demoPhoneService.send(teamA.id, {
+      senderId: averman.id,
+      body: "nice goal last week",
+    });
+
+    const [message] = await demoPhoneService.listThread(teamA.id);
+    expect(message.tag).toEqual({ outcome: "ignored" });
+  });
+
   test("a text from the unknown number lands in review as an unknown sender", async () => {
     const { demoPhoneService, smsWebhookClient, teamA } = await setUp();
 
@@ -144,7 +203,7 @@ describe("DemoPhoneService.send", () => {
 });
 
 describe("DemoPhoneService.playGroupChat", () => {
-  test("sends the scripted texts in order through the webhook", async () => {
+  test("sends every scripted text in order through the webhook", async () => {
     const { demoPhoneService, smsWebhookClient, teamA } = await setUp();
 
     await demoPhoneService.playGroupChat(teamA.id);
@@ -158,6 +217,51 @@ describe("DemoPhoneService.playGroupChat", () => {
     expect(thread.map((message) => message.body)).toEqual(
       GROUP_CHAT.map((text) => text.body),
     );
+  });
+
+  test("read as scripted, the chat leaves game 1 ready, with Portman still in after swearing off Sin Bin", async () => {
+    const {
+      demoPhoneService,
+      gameService,
+      llmClient,
+      teamA,
+      playerNamed,
+      gamesOf,
+    } = await setUp();
+    const games = await gamesOf(teamA.id);
+    const portman = await playerNamed(teamA.id, "Dean Portman");
+    llmClient.reply = ({ body }) => {
+      const expected = GROUP_CHAT.find((text) => text.body === body)?.expected;
+      if (!expected?.intent || !expected.certainty) {
+        throw new Error(`no scripted reading for "${body}"`);
+      }
+      const { intent, status, gameNumber, certainty, opponent } = expected;
+      return {
+        intent,
+        status: status === "any" ? "out" : status,
+        gameId:
+          typeof gameNumber === "number" ? games[gameNumber - 1].id : null,
+        opponent,
+        certainty,
+        evidence: body,
+      };
+    };
+
+    await demoPhoneService.playGroupChat(teamA.id);
+
+    const { games: dashboards, reviewItems } = await gameService.fetchDashboard(
+      teamA.id,
+    );
+    const [game1] = dashboards;
+    expect(game1.readiness).toEqual({ state: "ready", skatersIn: 8 });
+    expect(
+      game1.players.find((row) => row.player.id === portman.id)?.status,
+    ).toBe("in");
+    expect(reviewItems.map((item) => item.reason)).toEqual([
+      "hedged",
+      "unknown_sender",
+      "opponent_out",
+    ]);
   });
 
   test("needs the sample team and schedule, and sends nothing without them", async () => {

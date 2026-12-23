@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { WEBHOOK_SIGNATURE_HEADER } from "../integrations/sms/SmsWebhookClient.ts";
+import { webhookSignatureFor } from "../services/webhookSignature.ts";
 import { buildServices } from "../testing/buildServices.ts";
 import { silentLogger } from "../testing/silentLogger.ts";
-import {
-  WEBHOOK_SIGNATURE_HEADER,
-  webhookSignatureFor,
-} from "../services/webhookSignature.ts";
 import { handleSmsWebhook } from "./smsWebhook.ts";
 
 const setUp = async () => {

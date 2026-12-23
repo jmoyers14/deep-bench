@@ -3,10 +3,10 @@ import {
   SERVER_CONFIG_TOKEN,
   type ServerConfig,
 } from "../../config/serverConfig.ts";
-import { WEBHOOK_SIGNATURE_HEADER } from "../../services/webhookSignature.ts";
-import type {
-  SignedSmsDelivery,
-  SmsWebhookClient,
+import {
+  type SignedSmsDelivery,
+  type SmsWebhookClient,
+  WEBHOOK_SIGNATURE_HEADER,
 } from "./SmsWebhookClient.ts";
 
 /**
