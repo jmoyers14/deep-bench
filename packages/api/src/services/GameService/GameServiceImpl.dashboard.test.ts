@@ -500,7 +500,7 @@ describe("GameService.fetchDashboard: the schedule", () => {
   test("a game more than an hour past its start is off game day", async () => {
     const arranged = await teamWith(["G"]);
     await arranged.gameService.create(arranged.team.id, {
-      date: "2026-12-07",
+      date: "2026-12-09",
       time: "20:05",
       opponent: "Last week",
     });
