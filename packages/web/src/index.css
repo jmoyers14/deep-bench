@@ -16,3 +16,15 @@
 @utility focus-ring {
   @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
 }
+
+/* A soft wash over a row whose result just changed */
+@theme {
+  --animate-flash: flash 2.4s ease-out;
+
+  @keyframes flash {
+    0%,
+    40% {
+      background-color: var(--color-primary-100);
+    }
+  }
+}

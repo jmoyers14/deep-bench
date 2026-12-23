@@ -84,7 +84,13 @@ Two halves: the schedule on the left, the demo phone on the right. On a narrow
 screen the phone stacks below.
 
 ```
-┌ DEEP BENCH  District 5  12 players · 8 games    [Edit team][Edit schedule] ┐
+┌ DEEP BENCH  District 5  5-2-1 W-L-T  12 players · 8 games  [Edit team][…] ┐
+│ (Needs review, when there are items)       │                                │
+│ RESULTS  1 game without a result…          │                                │
+│ ┌ DEC 7   vs Sin Bin          [+ Add result] ┐                              │
+│ │ NOV 30  vs Pylon Kings     [W] 4–2     [✎] │                              │
+│ │ NOV 23  vs Wet Floor Signs [L] 2–6     [✎] │                              │
+│ └            Show all 8 games                ┘                              │
 │ SCHEDULE  Updates as texts come in.        │      Texting as [Averman ▾]    │
 │ ┌ DEC 14  vs Pylon Kings          [Can't play] ┐   ╭──────────────────╮    │
 │ │ Monday · 8:05 PM · 2 in · 2 out              │   │   D5  District 5  │    │
@@ -103,6 +109,32 @@ screen the phone stacks below.
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
+### Header: the team record
+
+Wins, losses and ties beside the team name ("5-2-1 W-L-T"), counted from the
+games with a result. Nothing there until one game has a result.
+
+### Left: results
+
+Above the schedule, latest first, three games with **Show all N games** below
+them. A game moves here from the schedule when its result is saved, or an hour
+after puck drop if nobody has said how it went.
+
+- Each row: date, "vs Opponent", where the result came from (the text in quotes
+  with its sender, or "Set by you"), a W / L / T mark, and the score, ours
+  first. A row briefly tints when its result changes.
+- **No result yet:** says so, with **Add result**. **An outcome with no score**
+  ("we won!!"): the mark alone, with **Add score**. Otherwise a pencil corrects
+  it. A game with a texted result waiting in Needs review says **In review**.
+- **The form** opens under the row: Win / Loss / Tie, Us and Them, **Save
+  result**, **Cancel** (or Escape), and **Clear result** when there is one. Two
+  typed scores set the outcome; changing the outcome turns the scores around. A
+  result can be saved with no score, but not with half of one.
+- The line beside the title counts games without a result, which the record
+  leaves out.
+- **Colors:** a win is a navy tile, a loss is outlined, a tie is gray. Green,
+  amber and red keep their status meanings.
+
 ### Left: the schedule
 
 - **Needs review**, above the game cards, shown only when there are items:
@@ -119,6 +151,18 @@ screen the phone stacks below.
   games vs Sin Bin** (the games against them on the schedule now) plus
   **Dismiss**. When the team isn't on the schedule, or has no games left, it
   says so and offers only Dismiss.
+- **A texted result** gets the game picker (started games only) and the same
+  Win / Loss / Tie and score fields as Results, in place of Mark in / Mark out.
+  Why it's in review:
+  - **No winner** ("3-2 final"): the scores start blank, and picking Win or Loss
+    fills them in the right way round.
+  - **Different from saved:** shows "Saved now" beside "This text says", with
+    **Change to 4–3** and **Keep 4–2**. Repeating the saved score isn't a
+    conflict; it never gets here.
+  - **No past game to match:** only Dismiss.
+  - **Unclear result:** anything else, including a text that says two things
+    ("won 5-3, and I'm out next week"). Saving takes the result only; the
+    captain sets the availability on the game's card, and the row says so.
 - A column of game cards, soonest first. The next game is **open by default**;
   clicking a header opens that game and closes the others.
 - **Collapsed card:** date block (month, big day number), "vs Opponent",
@@ -149,17 +193,18 @@ game and counts as a reply to none.
   each text with the sender's name above the bubble and a **tag** below it
   showing what the app did:
   - **In · vs Pylon Kings** (green), **Out · vs Pylon Kings** (gray),
-    **Needs review · Hedged** (amber), **Ignored · not about a game** (plain),
+    **Needs review · Hedged** (amber), **Ignored · nothing to save** (plain),
     **Kept newer status** (plain: a clear text a newer one from the same
-    player already overrode).
+    player already overrode), **Saved · W 5–3 vs Sin Bin** (gray),
+    **No change · already saved vs Sin Bin** (plain: that result was in).
 - A text box and send button; Enter sends. The thread scrolls to the newest.
 - **Play Monday's group chat** sends the 18 scripted texts about a second
   apart, opens the Monday game, and shows "Playing…" until done. It is enabled
   only when both the sample team and the sample schedule are loaded, with a
   one-line note saying so otherwise. It always targets the sample's Monday game,
   even if a hand-added game is sooner.
-- **Reset** clears the thread, availability and review items so the demo can
-  run again.
+- **Reset** clears the thread, availability, review items and the results that
+  came from texts so the demo can run again. Results entered by hand stay.
 
 In the real build, sending calls the tRPC mutation, the API signs and posts to
 its own webhook, and the left side picks the change up through the 2-second
@@ -194,6 +239,7 @@ came in. The first reply of the week never sounds an alarm.
 |---|---|---|
 | Roster | no players | Dashed box: "No teammates yet. Add your first teammate, or load the sample team." Continue disabled. |
 | Schedule | no games | Dashed box: "No games yet. Add your first game, or load the sample schedule." Go to game day disabled. |
+| Results | no games played | Dashed box: "No games played yet. After a game, anyone on the team can text the score and it shows up here." |
 | Phone | no texts | "No texts yet. Pick a teammate above and send one, or play Monday's group chat." |
 | Game card | no replies | Gray "No replies yet" chip and banner. |
 | Replay | sample not loaded | Play disabled, with "The group chat replay needs the sample team and schedule." |

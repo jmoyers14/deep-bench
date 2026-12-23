@@ -39,7 +39,7 @@ export const DemoPhone = ({
   );
 
   return (
-    <aside className="flex flex-[1_1_380px] flex-col items-center gap-4">
+    <aside className="flex min-w-0 flex-[1_1_380px] flex-col items-center gap-4">
       <div className="w-full max-w-[360px]">
         <Field label="Texting as">
           <select
@@ -234,7 +234,7 @@ const ResetButton = ({ disabled }: { disabled: boolean }) => {
     <div className="flex basis-full flex-col items-center gap-2 rounded-lg border border-line bg-card p-3 text-sm">
       <p className="text-center text-body">
         Clear every text, status and review item for your team, and the results
-        that came from texts?
+        that came from texts? Results you entered stay.
       </p>
       <ErrorLine message={reset.error?.message} />
       <div className="flex gap-2">

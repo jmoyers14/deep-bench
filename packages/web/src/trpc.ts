@@ -50,11 +50,20 @@ export type GameDashboard = Dashboard["games"][number];
 export type Readiness = GameDashboard["readiness"];
 export type PlayerRow = GameDashboard["players"][number];
 export type PlayerStatus = PlayerRow["status"];
+export type TeamRecord = Dashboard["record"];
+export type PastGame = Dashboard["pastGames"][number];
+export type SavedResult = NonNullable<PastGame["result"]>;
+export type ResultEvidence = SavedResult["evidence"];
+/** A result as it's entered and saved, without where it came from. */
+export type GameResult = Omit<SavedResult, "evidence">;
+export type Outcome = GameResult["outcome"];
 export type ReviewItem = Dashboard["reviewItems"][number];
 export type ReviewReason = ReviewItem["reason"];
+/** What a result text said; its score is in the order written, not ours first. */
+export type ResultReading = NonNullable<ReviewItem["resultReading"]>;
 export type ThreadMessage = RouterOutputs["demoPhone"]["thread"][number];
 export type ThreadTag = ThreadMessage["tag"];
-export type GameResult = Extract<
+export type ResultThreadTag = Extract<
   ThreadTag,
-  { outcome: "result_saved" }
->["result"];
+  { outcome: "result_saved" | "result_unchanged" }
+>;

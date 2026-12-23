@@ -1,11 +1,11 @@
 import { countOf } from "../../format.ts";
 import type {
-  GameResult,
   PlayerStatus,
   Readiness,
   ReviewReason,
   ThreadTag,
 } from "../../trpc.ts";
+import { resultTagLabelFor } from "./resultCopy.ts";
 
 /** Which status color a readiness or tag wears: each one means something (CLAUDE.md, Design). */
 export type Tone =
@@ -123,9 +123,9 @@ const REVIEW_REASON_LABELS: Record<ReviewReason, string> = {
   unknown_opponent: "Out vs a team not on the schedule",
   hedged: "Hedged",
   no_game: "No game named",
-  result_no_winner: "Result with no winner",
-  result_conflict: "Different result saved",
-  result_no_game: "Result with no played game to match",
+  result_no_winner: "No winner",
+  result_conflict: "Different from saved",
+  result_no_game: "No past game to match",
   result_unclear: "Unclear result",
 };
 
@@ -150,46 +150,15 @@ export const opponentOutActionLabelFor = (
     ? `Out for the 1 game vs ${opponent}`
     : `Out for all ${gameCount} games vs ${opponent}`;
 
-/** "Win 5–3", our score first; just "Win" when no score was given. */
-const resultLabelFor = ({
-  outcome,
-  ourScore,
-  theirScore,
-}: GameResult): string =>
-  ourScore === null || theirScore === null
-    ? OUTCOME_LABELS[outcome]
-    : `${OUTCOME_LABELS[outcome]} ${ourScore}–${theirScore}`;
-
-const OUTCOME_LABELS: Record<GameResult["outcome"], string> = {
-  win: "Win",
-  loss: "Loss",
-  tie: "Tie",
-};
-
-const withOpponent = (label: string, opponent: string | null): string =>
-  opponent ? `${label} · vs ${opponent}` : label;
-
 /** The tag under a bubble in the demo phone: what the app did with that text. */
 export const threadTagCopyFor = (
   tag: ThreadTag,
 ): { label: string; tone: Tone } => {
   if (tag.outcome === "ignored") {
-    return { label: "Ignored · not about a game", tone: "plain" };
+    return { label: "Ignored · nothing to save", tone: "plain" };
   }
   if (tag.outcome === "superseded") {
     return { label: "Kept newer status", tone: "plain" };
-  }
-  if (tag.outcome === "result_saved") {
-    return {
-      label: withOpponent(resultLabelFor(tag.result), tag.opponent),
-      tone: "neutral",
-    };
-  }
-  if (tag.outcome === "result_unchanged") {
-    return {
-      label: withOpponent("Result already saved", tag.opponent),
-      tone: "plain",
-    };
   }
   if (tag.outcome === "review") {
     const reason = reviewReasonLabelFor(tag);
@@ -197,8 +166,14 @@ export const threadTagCopyFor = (
       ? { label: `Reviewed · ${reason}`, tone: "plain" }
       : { label: `Needs review · ${reason}`, tone: "review" };
   }
+  if (tag.outcome === "result_saved") {
+    return { label: resultTagLabelFor(tag), tone: "neutral" };
+  }
+  if (tag.outcome === "result_unchanged") {
+    return { label: resultTagLabelFor(tag), tone: "plain" };
+  }
   const status = tag.status ? STATUS_LABELS[tag.status] : "Applied";
-  const label = withOpponent(status, tag.opponent);
+  const label = tag.opponent ? `${status} · vs ${tag.opponent}` : status;
   if (tag.status === "in") {
     return { label, tone: "ready" };
   }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { ReviewReason } from "../../trpc.ts";
 import {
   opponentOutActionLabelFor,
   readinessCopyFor,
@@ -125,23 +126,46 @@ describe("threadTagCopyFor", () => {
   });
 });
 
-describe("threadTagCopyFor: results", () => {
-  test("a saved result reads with our score first, or with no score when none was given", () => {
-    const labelFor = (ourScore: number | null, theirScore: number | null) =>
+describe("threadTagCopyFor a result", () => {
+  test("a saved result shows the score", () => {
+    expect(
       threadTagCopyFor({
         outcome: "result_saved",
-        result: { outcome: "loss", ourScore, theirScore },
+        result: { outcome: "win", ourScore: 5, theirScore: 3 },
         opponent: "Sin Bin",
-      }).label;
-
-    expect(labelFor(3, 5)).toBe("Loss 3–5 · vs Sin Bin");
-    expect(labelFor(null, null)).toBe("Loss · vs Sin Bin");
+      }),
+    ).toEqual({ label: "Saved · W 5–3 vs Sin Bin", tone: "neutral" });
   });
 
-  test("a repeat says the result was already saved", () => {
+  test("a repeat of the saved result is plain", () => {
     expect(
       threadTagCopyFor({ outcome: "result_unchanged", opponent: "Sin Bin" }),
-    ).toEqual({ label: "Result already saved · vs Sin Bin", tone: "plain" });
+    ).toEqual({ label: "No change · already saved vs Sin Bin", tone: "plain" });
+  });
+
+  test("a result in review says why", () => {
+    const labelFor = (reason: ReviewReason) =>
+      threadTagCopyFor({
+        outcome: "review",
+        reason,
+        opponent: null,
+        isResolved: false,
+      }).label;
+
+    expect(labelFor("result_no_winner")).toBe("Needs review · No winner");
+    expect(labelFor("result_conflict")).toBe(
+      "Needs review · Different from saved",
+    );
+    expect(labelFor("result_no_game")).toBe(
+      "Needs review · No past game to match",
+    );
+    expect(labelFor("result_unclear")).toBe("Needs review · Unclear result");
+  });
+
+  test("an ignored text had nothing to save, even if it was about a game", () => {
+    expect(threadTagCopyFor({ outcome: "ignored" }).label).toBe(
+      "Ignored · nothing to save",
+    );
   });
 });
 
