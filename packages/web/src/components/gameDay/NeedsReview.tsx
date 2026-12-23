@@ -52,6 +52,12 @@ export const NeedsReview = ({
           if (resolution.decision === "dismiss" || isApplied) {
             return;
           }
+          if (resolution.decision === "result") {
+            setKeptNotice(
+              "That text was already reviewed, so nothing changed.",
+            );
+            return;
+          }
           const sender = item.senderName ?? "That player";
           if (resolution.decision === "out_for_opponent") {
             const keptCount = item.opponentGameCount - updatedGameCount;
