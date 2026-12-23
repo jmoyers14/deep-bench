@@ -1,6 +1,10 @@
 import { inject, injectable } from "tsyringe";
 import { z } from "zod";
 import type {
+  AvailabilityReading,
+  Reading,
+} from "../../classification/Classification.ts";
+import type {
   Game,
   GameRepository,
 } from "../../data-access/repositories/GameRepository/GameRepository.ts";
@@ -272,15 +276,16 @@ export class MessageServiceImpl implements MessageService {
           body: earlierMessage.body,
         })),
       });
-      return {
-        ...classification,
-        gameId: this.offeredGameId(classification.gameId, games, message),
-        opponent: this.offeredOpponent(
-          classification.opponent,
-          opponents,
-          message,
-        ),
-      };
+      const gameId = this.offeredGameId(classification.gameId, games, message);
+      if (classification.intent !== "opponent_out") {
+        return { ...classification, gameId };
+      }
+      const opponent = this.offeredOpponent(
+        classification.opponent,
+        opponents,
+        message,
+      );
+      return { ...classification, gameId, opponent };
     } catch (error) {
       this.logger.error(
         { err: error, teamId: team.id, messageId: message.id },
@@ -331,18 +336,27 @@ export class MessageServiceImpl implements MessageService {
     if (!classification) {
       return "review";
     }
-    const { intent, certainty, status } = classification;
-    if (intent === "chatter") {
-      return "ignored";
+    switch (classification.intent) {
+      case "chatter":
+        return "ignored";
+      case "opponent_out":
+        // Never applied on its own: one text would change several games, and
+        // trash talk about a team may only be venting. The captain decides.
+        return "review";
+      case "sub_offer":
+      case "question":
+        return "review"; // these need the captain
+      case "availability":
+        return this.decideAvailability(message, player, classification, game);
     }
-    if (intent === "opponent_out") {
-      // Never applied on its own: one text would change several games, and
-      // trash talk about a team may only be venting. The captain decides.
-      return "review";
-    }
-    if (intent !== "availability") {
-      return "review"; // sub offers and questions need the captain
-    }
+  }
+
+  private async decideAvailability(
+    message: Message,
+    player: Player,
+    { status, certainty }: AvailabilityReading,
+    game: Game | null,
+  ): Promise<Outcome> {
     if (certainty === "ambiguous" || status === null || !game) {
       return "review";
     }
@@ -473,7 +487,6 @@ export class MessageServiceImpl implements MessageService {
     nameOf: Map<string, string>,
   ): ReviewItem {
     const name = message.playerId ? nameOf.get(message.playerId) : undefined;
-    const reading = message.classification;
     return {
       messageId: message.id,
       from: message.from,
@@ -482,14 +495,18 @@ export class MessageServiceImpl implements MessageService {
       player: message.playerId && name ? { id: message.playerId, name } : null,
       gameId: message.gameId,
       opponent: message.opponent,
-      reading: reading && {
-        intent: reading.intent,
-        status: reading.status,
-        gameId: reading.gameId,
-        opponent: reading.opponent,
-        certainty: reading.certainty,
-        evidence: reading.evidence,
-      },
+      reading: message.classification && this.readingOf(message.classification),
     };
+  }
+
+  // What the text means, without what reading it cost.
+  private readingOf({
+    model,
+    inputTokens,
+    outputTokens,
+    latencyMs,
+    ...reading
+  }: Classification): Reading {
+    return reading;
   }
 }

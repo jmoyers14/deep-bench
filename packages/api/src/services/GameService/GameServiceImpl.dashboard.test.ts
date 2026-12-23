@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import {
+  type Classification,
+  type FlatReading,
+  readingFrom,
+} from "../../classification/Classification.ts";
 import type { AvailabilityStatus } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
-import type {
-  Classification,
-  MessageRecord,
-} from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type { MessageRecord } from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
 import type { Position } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import { buildServices } from "../../testing/buildServices.ts";
 
@@ -54,18 +56,22 @@ const setStatus = (
     setAt: NOW,
   });
 
-const clearReading: Classification = {
-  intent: "availability",
-  gameId: null,
-  opponent: null,
-  status: "in",
-  certainty: "clear",
-  evidence: "",
+/** What the model read, a clear "in" unless told otherwise. */
+const classified = (overrides: Partial<FlatReading> = {}): Classification => ({
+  ...readingFrom({
+    intent: "availability",
+    gameId: null,
+    opponent: null,
+    status: "in",
+    certainty: "clear",
+    evidence: "",
+    ...overrides,
+  }),
   model: "fake-model",
   inputTokens: 1,
   outputTokens: 1,
   latencyMs: 1,
-};
+});
 
 let sid = 0;
 const storeMessage = async (
@@ -298,12 +304,11 @@ describe("GameService.fetchDashboard: readiness", () => {
       await storeMessage(arranged, {
         playerId: portman.id,
         opponent,
-        classification: {
-          ...clearReading,
+        classification: classified({
           intent: "opponent_out",
           opponent,
           status: null,
-        },
+        }),
       });
     }
 
@@ -359,7 +364,7 @@ describe("GameService.fetchDashboard: players and evidence", () => {
       from: goalie.phone ?? "",
       body: "back feels good. I'm in",
       gameId,
-      classification: { ...clearReading, gameId },
+      classification: classified({ gameId }),
       outcome: "applied",
     });
     await setStatus(arranged, gameId, goalie.id, "in", message.id);
@@ -383,7 +388,7 @@ describe("GameService.fetchDashboard: needs review", () => {
       playerId: banks.id,
       from: banks.phone ?? "",
       body: "prob in",
-      classification: { ...clearReading, certainty: "ambiguous" },
+      classification: classified({ certainty: "ambiguous" }),
     });
     await storeMessage(arranged, { body: "I play goal if you ever need one" });
 
@@ -405,11 +410,7 @@ describe("GameService.fetchDashboard: needs review", () => {
       from: banks.phone ?? "",
       body: "can't do monday but I'm in for sin bin",
       gameId: sinBin.id,
-      classification: {
-        ...clearReading,
-        gameId: sinBin.id,
-        certainty: "ambiguous",
-      },
+      classification: classified({ gameId: sinBin.id, certainty: "ambiguous" }),
     });
 
     const { reviewItems } = await dashboardOf(arranged);
@@ -432,11 +433,11 @@ describe("GameService.fetchDashboard: needs review", () => {
     const fromGuy = { playerId: guy.id, from: guy.phone ?? "" };
     await storeMessage(arranged, {
       ...fromGuy,
-      classification: { ...clearReading, intent: "question", status: null },
+      classification: classified({ intent: "question", status: null }),
     });
     await storeMessage(arranged, {
       ...fromGuy,
-      classification: { ...clearReading, intent: "sub_offer", status: null },
+      classification: classified({ intent: "sub_offer", status: null }),
     });
     await storeMessage(arranged, { ...fromGuy, classification: null });
 
@@ -452,19 +453,16 @@ describe("GameService.fetchDashboard: needs review", () => {
   test("an out-vs-opponent text says which team and how many games are left against it", async () => {
     const arranged = await teamWith(["D"]);
     const [portman] = arranged.players;
-    const opponentOut = {
-      ...clearReading,
-      intent: "opponent_out" as const,
-      status: null,
-    };
+    const opponentOut = (opponent: string | null) =>
+      classified({ intent: "opponent_out", opponent });
     await storeMessage(arranged, {
       playerId: portman.id,
       opponent: "Sin Bin",
-      classification: { ...opponentOut, opponent: "Sin Bin" },
+      classification: opponentOut("Sin Bin"),
     });
     await storeMessage(arranged, {
       playerId: portman.id,
-      classification: opponentOut,
+      classification: opponentOut(null),
     });
 
     const { reviewItems } = await dashboardOf(arranged);

@@ -1,4 +1,4 @@
-import type { ReadStatus } from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type { ReadStatus } from "../../classification/Classification.ts";
 import type { ReviewReason } from "../reviewReason.ts";
 
 /** "Texting as" a number on no roster, rather than a player's id. */

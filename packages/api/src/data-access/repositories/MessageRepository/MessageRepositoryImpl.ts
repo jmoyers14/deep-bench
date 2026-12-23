@@ -1,5 +1,10 @@
 import type { Types } from "mongoose";
 import { injectable } from "tsyringe";
+import {
+  type FlatReading,
+  type ReadingCost,
+  readingFrom,
+} from "../../../classification/Classification.ts";
 import { DuplicateKeyError, rethrowDuplicateKey } from "../../errors.ts";
 import { isObjectId, toId } from "../../ids.ts";
 import { MessageModel } from "../../models/Message.ts";
@@ -11,9 +16,9 @@ import type {
   MessageRepository,
 } from "./MessageRepository.ts";
 
-type ClassificationDoc = Omit<Classification, "gameId"> & {
-  gameId: Types.ObjectId | null;
-};
+/** Stored flat: every intent's fields, null where they don't apply. */
+type ClassificationDoc = Omit<FlatReading, "gameId"> &
+  ReadingCost & { gameId: Types.ObjectId | null };
 
 type MessageDoc = Omit<
   MessageRecord,
@@ -26,13 +31,16 @@ type MessageDoc = Omit<
   classification: ClassificationDoc | null;
 };
 
+// Messages stored before an intent existed lack its fields, which read as null.
 const toClassification = (doc: ClassificationDoc): Classification => ({
-  intent: doc.intent,
-  gameId: doc.gameId ? toId(doc.gameId) : null,
-  opponent: doc.opponent ?? null,
-  status: doc.status,
-  certainty: doc.certainty,
-  evidence: doc.evidence,
+  ...readingFrom({
+    intent: doc.intent,
+    gameId: doc.gameId ? toId(doc.gameId) : null,
+    certainty: doc.certainty,
+    evidence: doc.evidence,
+    status: doc.status ?? null,
+    opponent: doc.opponent ?? null,
+  }),
   model: doc.model,
   inputTokens: doc.inputTokens,
   outputTokens: doc.outputTokens,

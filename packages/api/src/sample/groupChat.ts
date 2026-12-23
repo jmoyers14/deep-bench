@@ -1,9 +1,9 @@
 import type {
   Certainty,
   Intent,
-  Outcome,
   ReadStatus,
-} from "../data-access/repositories/MessageRepository/MessageRepository.ts";
+} from "../classification/Classification.ts";
+import type { Outcome } from "../data-access/repositories/MessageRepository/MessageRepository.ts";
 
 /** What a scripted message should come to, from docs/sample-data.md. */
 export interface ExpectedReading {

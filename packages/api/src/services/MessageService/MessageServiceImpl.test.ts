@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import {
+  type FlatReading,
+  type Reading,
+  readingFrom,
+} from "../../classification/Classification.ts";
 import type { MessageClassificationRequest } from "../../integrations/llm/LlmClient.ts";
 import { buildServices } from "../../testing/buildServices.ts";
-import { FakeLlmClient, type Reading } from "../../testing/FakeLlmClient.ts";
+import { FakeLlmClient } from "../../testing/FakeLlmClient.ts";
 import { webhookSignatureFor } from "../webhookSignature.ts";
 
 const PACIFIC = "America/Los_Angeles";
@@ -13,15 +18,16 @@ const AVERMAN = "+17605550108";
 const PORTMAN = "+17605550103";
 const UNKNOWN_NUMBER = "+17605550199";
 
-const reading = (overrides: Partial<Reading>): Reading => ({
-  intent: "availability",
-  gameId: null,
-  opponent: null,
-  status: "in",
-  certainty: "clear",
-  evidence: "in",
-  ...overrides,
-});
+const reading = (overrides: Partial<FlatReading>): Reading =>
+  readingFrom({
+    intent: "availability",
+    gameId: null,
+    opponent: null,
+    status: "in",
+    certainty: "clear",
+    evidence: "in",
+    ...overrides,
+  });
 
 const deferred = <T>() => {
   let resolve: (value: T) => void = () => {};
@@ -311,8 +317,6 @@ describe("MessageService.receive: decide", () => {
     expect(storedMessages()[0].classification).toEqual({
       intent: "chatter",
       gameId: null,
-      opponent: null,
-      status: null,
       certainty: "clear",
       evidence: "",
       model: "fake-model",
@@ -826,15 +830,20 @@ describe("MessageService: out against an opponent", () => {
 
   test("an opponent the model wasn't offered is treated as none", async () => {
     const context = await opponentSetUp();
-    context.replyWith({ ...context.sinBinOut, opponent: "Anaheim Ducks" });
+    context.replyWith(
+      reading({ intent: "opponent_out", opponent: "Anaheim Ducks" }),
+    );
 
     await context.messageService.receive(
       context.signedDelivery(PORTMAN, "never playing the ducks again"),
     );
 
     const [stored] = context.storedMessages();
-    expect(stored.classification?.opponent).toBeNull();
-    expect(stored).toMatchObject({ outcome: "review", opponent: null });
+    expect(stored).toMatchObject({
+      outcome: "review",
+      opponent: null,
+      classification: { opponent: null },
+    });
     const resolving = context.messageService.resolve(
       context.team.id,
       stored.id,

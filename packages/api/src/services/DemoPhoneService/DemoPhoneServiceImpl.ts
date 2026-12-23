@@ -139,10 +139,13 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
         isResolved: message.resolvedAt !== null,
       };
     }
-    const { gameId } = message;
+    const { gameId, classification } = message;
     return {
       outcome: "applied",
-      status: message.classification?.status ?? null,
+      status:
+        classification?.intent === "availability"
+          ? classification.status
+          : null,
       opponent: gameId ? (opponentOf.get(gameId) ?? null) : null,
     };
   }

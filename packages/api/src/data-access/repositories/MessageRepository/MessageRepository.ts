@@ -1,24 +1,7 @@
-export type Intent =
-  "availability" | "opponent_out" | "sub_offer" | "question" | "chatter";
-export type ReadStatus = "in" | "out" | "maybe";
-export type Certainty = "clear" | "ambiguous";
-export type Outcome = "applied" | "review" | "ignored";
+import type { Classification } from "../../../classification/Classification.ts";
 
-/** The model's reading of a message, and what the call cost. */
-export interface Classification {
-  intent: Intent;
-  /** One of the games offered to the model, or null. */
-  gameId: string | null;
-  /** One of the team's opponents offered to the model, or null. */
-  opponent: string | null;
-  status: ReadStatus | null;
-  certainty: Certainty;
-  evidence: string;
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  latencyMs: number;
-}
+export type { Classification };
+export type Outcome = "applied" | "review" | "ignored";
 
 export interface Message {
   id: string;

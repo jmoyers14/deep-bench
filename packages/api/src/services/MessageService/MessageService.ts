@@ -1,8 +1,4 @@
-import type {
-  Certainty,
-  Intent,
-  ReadStatus,
-} from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type { Reading } from "../../classification/Classification.ts";
 
 /** One webhook call, exactly as it arrived. */
 export interface SmsDelivery {
@@ -54,14 +50,7 @@ export interface ReviewItem {
   /** For opponent_out: the team the player won't play, if it's on the schedule. */
   opponent: string | null;
   /** Null for an unknown sender or a failed model call. */
-  reading: {
-    intent: Intent;
-    status: ReadStatus | null;
-    gameId: string | null;
-    opponent: string | null;
-    certainty: Certainty;
-    evidence: string;
-  } | null;
+  reading: Reading | null;
 }
 
 /** Inbound texts: the SMS pipeline and the review queue. */

@@ -96,9 +96,9 @@ for (const [index, scripted] of GROUP_CHAT.entries()) {
   };
   const actualValues: FieldValues = {
     intent: reading?.intent ?? null,
-    status: reading?.status ?? null,
+    status: reading?.intent === "availability" ? reading.status : null,
     gameId: gameLabel(reading?.gameId ?? null),
-    opponent: reading?.opponent ?? null,
+    opponent: reading?.intent === "opponent_out" ? reading.opponent : null,
     certainty: reading?.certainty ?? null,
     outcome: stored?.outcome ?? null,
   };
