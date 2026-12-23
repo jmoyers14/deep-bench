@@ -8,6 +8,7 @@ import {
   resultLabelFor,
   resultReviewLabelsFor,
   resultTagLabelFor,
+  savedByLabelFor,
   startedGames,
 } from "./resultCopy.ts";
 
@@ -233,5 +234,17 @@ describe("evidenceLabelFor", () => {
 
   test("the captain's own entry", () => {
     expect(evidenceLabelFor({ source: "manual" })).toBe("Set by you");
+  });
+});
+
+describe("savedByLabelFor", () => {
+  test("names the sender, or the captain, or just a text", () => {
+    const sms = { source: "sms", body: "we won!!" } as const;
+
+    expect(savedByLabelFor({ ...sms, senderName: "Guy Germaine" })).toBe(
+      "from Guy Germaine",
+    );
+    expect(savedByLabelFor({ ...sms, senderName: null })).toBe("from a text");
+    expect(savedByLabelFor({ source: "manual" })).toBe("set by you");
   });
 });

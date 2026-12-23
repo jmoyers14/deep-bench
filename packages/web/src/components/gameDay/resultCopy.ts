@@ -103,6 +103,12 @@ export const evidenceLabelFor = (evidence: ResultEvidence): string => {
   return `“${evidence.body}”${sender}`;
 };
 
+/** The same source, short, for beside a score in review. */
+export const savedByLabelFor = (evidence: ResultEvidence): string =>
+  evidence.source === "manual"
+    ? "set by you"
+    : `from ${evidence.senderName ?? "a text"}`;
+
 export const missingResultsNoteFor = (pastGames: PastGame[]): string | null => {
   if (pastGames.length === 0) {
     return null;

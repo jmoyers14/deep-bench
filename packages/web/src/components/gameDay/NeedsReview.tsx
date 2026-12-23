@@ -4,6 +4,7 @@ import { countOf } from "../../format.ts";
 import { type ReviewItem, trpc } from "../../trpc.ts";
 import { Button } from "../../ui/Button.tsx";
 import { ErrorLine } from "../../ui/Card.tsx";
+import { type GameOption, GamePicker } from "./GamePicker.tsx";
 import {
   opponentOutActionLabelFor,
   reviewReasonLabelFor,
@@ -11,12 +12,6 @@ import {
 import { invalidateGameDay } from "./invalidateGameDay.ts";
 
 type Decision = "in" | "out" | "out_for_opponent" | "dismiss";
-
-/** A game the captain can apply a review item to, labeled for a picker. */
-export interface GameOption {
-  id: string;
-  label: string;
-}
 
 /**
  * Every text the app couldn't apply on its own, in one list above the games:
@@ -156,18 +151,12 @@ const GameActions = ({
 
   return (
     <>
-      <select
-        aria-label={`Game for ${item.senderName ?? "this text"}`}
-        className="h-9 max-w-[220px] rounded-lg border border-gray-300 bg-card px-2 text-sm text-heading tabular-nums focus-ring"
-        value={gameId}
-        onChange={(event) => setGameId(event.target.value)}
-      >
-        {gameOptions.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <GamePicker
+        senderName={item.senderName}
+        gameOptions={gameOptions}
+        gameId={gameId}
+        onPick={setGameId}
+      />
       <Button
         size="sm"
         disabled={!canApply}
