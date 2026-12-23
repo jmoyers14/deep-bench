@@ -34,7 +34,13 @@ import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { calendarDateIn, instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
-import { doesAddUp, hasStarted, MAX_SCORE } from "../gameResult.ts";
+import {
+  doesAddUp,
+  hasStarted,
+  isRepeatOf,
+  MAX_SCORE,
+  scorelineFrom,
+} from "../gameResult.ts";
 import { upcomingGamesVs } from "../opponentGames.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type {
@@ -53,6 +59,8 @@ import type {
   ReviewItem,
   Schedule,
   TeamRecord,
+  TextResult,
+  TextResultOutcome,
 } from "./GameService.ts";
 
 const READY_SKATERS = 6;
@@ -171,7 +179,8 @@ export class GameServiceImpl implements GameService {
     const reviewItems = reviewMessages.map((message) =>
       this.buildReviewItem(message, {
         players,
-        suggestedGameId: this.suggestedGameFor(message, gameDay),
+        schedule,
+        suggestedGameId: this.suggestedGameFor(message, { schedule, gameDay }),
         opponentGameCount: message.opponent
           ? upcomingGamesVs(schedule, message.opponent, now).length
           : 0,
@@ -186,13 +195,7 @@ export class GameServiceImpl implements GameService {
 
   async setResult(teamId: string, change: ResultChange): Promise<void> {
     const { gameId, outcome, ourScore, theirScore, source } = change;
-    const game = await this.gameRepository.findById(teamId, gameId);
-    if (!game) {
-      throw new ServiceError("NOT_FOUND", "Game not found.");
-    }
-    if (!hasStarted(game, this.clock.now())) {
-      throw new ServiceError("BAD_REQUEST", "That game hasn't started yet.");
-    }
+    await this.checkStarted(teamId, gameId);
     if (!doesAddUp(change)) {
       throw new ServiceError(
         "BAD_REQUEST",
@@ -208,10 +211,45 @@ export class GameServiceImpl implements GameService {
     });
   }
 
+  async saveResultFromText(
+    teamId: string,
+    { gameId, messageId, result, score }: TextResult,
+  ): Promise<TextResultOutcome> {
+    await this.checkStarted(teamId, gameId);
+    const claim = { result, score };
+    const scoreline = scorelineFrom(claim);
+    // The write decides, not a check before it: whatever else is saved
+    // meanwhile, it only ever adds to the same result.
+    const isSaved =
+      scoreline !== null &&
+      (await this.gameRepository.fillInResult(teamId, gameId, {
+        ...scoreline,
+        source: "sms",
+        messageId,
+      }));
+    if (isSaved) {
+      return "saved";
+    }
+    const game = await this.gameRepository.findById(teamId, gameId);
+    return game?.result && isRepeatOf(game.result, claim)
+      ? "unchanged"
+      : "refused";
+  }
+
   async clearResult(teamId: string, gameId: string): Promise<void> {
     const isCleared = await this.gameRepository.setResult(teamId, gameId, null);
     if (!isCleared) {
       throw new ServiceError("NOT_FOUND", "Game not found.");
+    }
+  }
+
+  private async checkStarted(teamId: string, gameId: string): Promise<void> {
+    const game = await this.gameRepository.findById(teamId, gameId);
+    if (!game) {
+      throw new ServiceError("NOT_FOUND", "Game not found.");
+    }
+    if (!hasStarted(game, this.clock.now())) {
+      throw new ServiceError("BAD_REQUEST", "That game hasn't started yet.");
     }
   }
 
@@ -286,7 +324,13 @@ export class GameServiceImpl implements GameService {
       repliesByGame.get(row.gameId)?.availability.set(row.playerId, row);
     }
     for (const message of reviewMessages) {
-      const gameId = this.suggestedGameFor(message, games);
+      if (message.classification?.intent === "game_result") {
+        continue; // about how a game ended, not who can play
+      }
+      const gameId = this.suggestedGameFor(message, {
+        schedule: games,
+        gameDay: games,
+      });
       repliesByGame.get(gameId ?? "")?.reviewMessages.push(message);
     }
     return repliesByGame;
@@ -294,10 +338,19 @@ export class GameServiceImpl implements GameService {
 
   // A text with no game, or one for a game no longer on game day, is offered
   // for the next game: the one the 7-day default would have picked. One
-  // swearing off a team is about no single game, so it's a reply to none.
-  private suggestedGameFor(message: Message, gameDay: Game[]): string | null {
-    if (message.classification?.intent === "opponent_out") {
+  // swearing off a team is about no single game, so it's a reply to none. A
+  // result is only ever offered the played game it was resolved to.
+  private suggestedGameFor(
+    message: Message,
+    { schedule, gameDay }: { schedule: Game[]; gameDay: Game[] },
+  ): string | null {
+    const intent = message.classification?.intent;
+    if (intent === "opponent_out") {
       return null;
+    }
+    if (intent === "game_result") {
+      const isOnSchedule = schedule.some((game) => game.id === message.gameId);
+      return isOnSchedule ? message.gameId : null;
     }
     const isOnGameDay = gameDay.some((game) => game.id === message.gameId);
     return isOnGameDay ? message.gameId : (gameDay[0]?.id ?? null);
@@ -408,15 +461,18 @@ export class GameServiceImpl implements GameService {
     message: Message,
     {
       players,
+      schedule,
       suggestedGameId,
       opponentGameCount,
     }: {
       players: Player[];
+      schedule: Game[];
       suggestedGameId: string | null;
       opponentGameCount: number;
     },
   ): ReviewItem {
     const sender = players.find((player) => player.id === message.playerId);
+    const { classification } = message;
     return {
       messageId: message.id,
       suggestedGameId,
@@ -424,7 +480,11 @@ export class GameServiceImpl implements GameService {
       senderName: sender?.name ?? null,
       from: message.from,
       body: message.body,
-      reason: reviewReasonFor(message),
+      reason: reviewReasonFor(message, schedule),
+      resultReading:
+        classification?.intent === "game_result"
+          ? { outcome: classification.result, score: classification.score }
+          : null,
       opponent: message.opponent,
       opponentGameCount,
       receivedAt: message.receivedAt,

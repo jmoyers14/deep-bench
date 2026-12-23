@@ -1,16 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { inject, injectable } from "tsyringe";
+import {
+  type Classification,
+  readingFrom,
+} from "../../classification/Classification.ts";
 import { LOGGER_TOKEN, type Logger } from "../../logging/Logger.ts";
 import {
   ANTHROPIC_CONFIG_TOKEN,
   type AnthropicConfig,
 } from "./anthropicConfig.ts";
-import type {
-  LlmClient,
-  MessageClassification,
-  MessageClassificationRequest,
-} from "./LlmClient.ts";
+import type { LlmClient, MessageClassificationRequest } from "./LlmClient.ts";
 import {
   buildMessageClassificationPrompt,
   buildMessageReadingSchema,
@@ -21,7 +21,7 @@ import {
 // one-line message well, and the certainty rule sends anything unclear to a
 // person anyway.
 const CLASSIFIER_MODEL = "claude-haiku-5-5";
-// The answer is six short fields.
+// The answer is eight short fields.
 const CLASSIFIER_MAX_TOKENS = 1_024;
 
 /**
@@ -43,7 +43,7 @@ export class AnthropicClient implements LlmClient {
 
   async classifyMessage(
     request: MessageClassificationRequest,
-  ): Promise<MessageClassification> {
+  ): Promise<Classification> {
     const startedAt = Date.now();
     const response = await this.parseMessage(request);
     if (response.stop_reason !== "end_turn") {
@@ -55,13 +55,8 @@ export class AnthropicClient implements LlmClient {
     if (!reading) {
       throw new Error("Message classification returned no output.");
     }
-    const classification: MessageClassification = {
-      intent: reading.intent,
-      gameId: reading.gameId,
-      opponent: reading.opponent,
-      status: reading.status,
-      certainty: reading.certainty,
-      evidence: reading.evidence,
+    const classification: Classification = {
+      ...readingFrom(reading),
       model: response.model,
       inputTokens: response.usage.input_tokens,
       outputTokens: response.usage.output_tokens,

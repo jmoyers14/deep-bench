@@ -1,6 +1,11 @@
 import { inject, injectable } from "tsyringe";
 import { z } from "zod";
 import type {
+  AvailabilityReading,
+  GameResultReading,
+  Reading,
+} from "../../classification/Classification.ts";
+import type {
   Game,
   GameRepository,
 } from "../../data-access/repositories/GameRepository/GameRepository.ts";
@@ -28,15 +33,19 @@ import type { LlmClient } from "../../integrations/llm/LlmClient.ts";
 import { LLM_CLIENT_TOKEN } from "../../integrations/tokens.ts";
 import { LOGGER_TOKEN, type Logger } from "../../logging/Logger.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
-import { readableDateTimeIn } from "../../time/zonedTime.ts";
+import { daysLater, readableDateTimeIn } from "../../time/zonedTime.ts";
 import type { AvailabilityService } from "../AvailabilityService/AvailabilityService.ts";
 import { ServiceError } from "../errors.ts";
+import type {
+  GameService,
+  TextResultOutcome,
+} from "../GameService/GameService.ts";
+import { hasStarted, isSameScoreline, scorelineFrom } from "../gameResult.ts";
 import { opponentKeyOf, upcomingGamesVs } from "../opponentGames.ts";
-import { AVAILABILITY_SERVICE_TOKEN } from "../tokens.ts";
+import { AVAILABILITY_SERVICE_TOKEN, GAME_SERVICE_TOKEN } from "../tokens.ts";
 import { isValidWebhookSignature } from "../webhookSignature.ts";
 import type {
   MessageService,
-  ReviewDecision,
   ReviewItem,
   ReviewOutcome,
   ReviewResolution,
@@ -44,12 +53,15 @@ import type {
 } from "./MessageService.ts";
 
 // The model chooses among a few games, not the season: a text is almost
-// always about one of the next few.
-const OFFERED_GAME_COUNT = 3;
+// always about one of the next few, or how one of the last couple went.
+const OFFERED_UPCOMING_COUNT = 3;
+const OFFERED_PLAYED_COUNT = 2;
 const EARLIER_MESSAGE_COUNT = 5;
 // "in" with no game named means the next game, but only if it's close enough
 // that the sender plausibly meant it.
 const DEFAULT_GAME_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+// Likewise "we won" means the last game, if it was in the past week.
+const RESULT_WINDOW_DAYS = 7;
 // An SMS is at most 10 concatenated segments in practice.
 const MAX_BODY_LENGTH = 1_600;
 
@@ -62,6 +74,19 @@ const deliverySchema = z.object({
 });
 
 type Delivery = z.infer<typeof deliverySchema>;
+
+/** The games a text may be about, each list soonest first. */
+interface OfferedGames {
+  played: Game[];
+  upcoming: Game[];
+}
+
+// Unchanged means the text repeated what's saved: nothing to do or review.
+const OUTCOME_FOR_RESULT: Record<TextResultOutcome, Outcome> = {
+  saved: "applied",
+  unchanged: "ignored",
+  refused: "review",
+};
 
 const NOTHING_APPLIED: ReviewOutcome = {
   isApplied: false,
@@ -81,6 +106,8 @@ export class MessageServiceImpl implements MessageService {
     private readonly messageRepository: MessageRepository,
     @inject(AVAILABILITY_SERVICE_TOKEN)
     private readonly availabilityService: AvailabilityService,
+    @inject(GAME_SERVICE_TOKEN)
+    private readonly gameService: GameService,
     @inject(LLM_CLIENT_TOKEN)
     private readonly llmClient: LlmClient,
     @inject(CLOCK_TOKEN)
@@ -100,12 +127,12 @@ export class MessageServiceImpl implements MessageService {
       return; // stored in review, unread: an unknown number never reaches the model
     }
     const schedule = await this.gameRepository.list(team.id);
-    const games = this.upcomingGames(schedule, message.receivedAt);
+    const games = this.offeredGames(schedule, message.receivedAt);
     const classification = await this.classify(team, message, player, {
       games,
       opponents: this.opponentsOn(schedule),
     });
-    const game = this.resolveGame(classification, games, message.receivedAt);
+    const game = this.resolveGame(team, message, classification, games);
     const outcome = await this.decide(message, player, classification, game);
     await this.messageRepository.update(team.id, message.id, {
       playerId: player.id,
@@ -131,7 +158,7 @@ export class MessageServiceImpl implements MessageService {
   async resolve(
     teamId: string,
     messageId: string,
-    { decision, gameId }: ReviewResolution,
+    resolution: ReviewResolution,
   ): Promise<ReviewOutcome> {
     const message = await this.messageRepository.findById(teamId, messageId);
     if (!message) {
@@ -146,11 +173,7 @@ export class MessageServiceImpl implements MessageService {
     if (message.resolvedAt) {
       return NOTHING_APPLIED; // already handled, e.g. a double click
     }
-    const reviewOutcome = await this.applyReviewDecision(
-      message,
-      decision,
-      gameId,
-    );
+    const reviewOutcome = await this.applyResolution(message, resolution);
     await this.messageRepository.update(teamId, messageId, {
       resolvedAt: this.clock.now(),
     });
@@ -225,10 +248,15 @@ export class MessageServiceImpl implements MessageService {
     return player;
   }
 
-  private upcomingGames(schedule: Game[], after: Date): Game[] {
-    return schedule
-      .filter((game) => game.startsAt > after)
-      .slice(0, OFFERED_GAME_COUNT);
+  private offeredGames(schedule: Game[], at: Date): OfferedGames {
+    return {
+      played: schedule
+        .filter((game) => hasStarted(game, at))
+        .slice(-OFFERED_PLAYED_COUNT),
+      upcoming: schedule
+        .filter((game) => !hasStarted(game, at))
+        .slice(0, OFFERED_UPCOMING_COUNT),
+    };
   }
 
   // Every team on the schedule, not just the next few games: a player
@@ -251,8 +279,9 @@ export class MessageServiceImpl implements MessageService {
     team: Team,
     message: Message,
     player: Player,
-    { games, opponents }: { games: Game[]; opponents: string[] },
+    { games, opponents }: { games: OfferedGames; opponents: string[] },
   ): Promise<Classification | null> {
+    const offered = [...games.played, ...games.upcoming];
     try {
       const earlier = await this.messageRepository.listRecentFromPlayer(
         team.id,
@@ -262,8 +291,9 @@ export class MessageServiceImpl implements MessageService {
       const classification = await this.llmClient.classifyMessage({
         body: message.body,
         sentAt: readableDateTimeIn(message.receivedAt, team.timeZone),
-        games: games.map((game) => ({
+        games: offered.map((game) => ({
           id: game.id,
+          isPlayed: games.played.includes(game),
           label: `${readableDateTimeIn(game.startsAt, team.timeZone)} vs ${game.opponent}`,
         })),
         opponents,
@@ -272,15 +302,20 @@ export class MessageServiceImpl implements MessageService {
           body: earlierMessage.body,
         })),
       });
-      return {
-        ...classification,
-        gameId: this.offeredGameId(classification.gameId, games, message),
-        opponent: this.offeredOpponent(
-          classification.opponent,
-          opponents,
-          message,
-        ),
-      };
+      const gameId = this.offeredGameId(
+        classification.gameId,
+        offered,
+        message,
+      );
+      if (classification.intent !== "opponent_out") {
+        return { ...classification, gameId };
+      }
+      const opponent = this.offeredOpponent(
+        classification.opponent,
+        opponents,
+        message,
+      );
+      return { ...classification, gameId, opponent };
     } catch (error) {
       this.logger.error(
         { err: error, teamId: team.id, messageId: message.id },
@@ -331,18 +366,46 @@ export class MessageServiceImpl implements MessageService {
     if (!classification) {
       return "review";
     }
-    const { intent, certainty, status } = classification;
-    if (intent === "chatter") {
-      return "ignored";
+    switch (classification.intent) {
+      case "chatter":
+        return "ignored";
+      case "opponent_out":
+        // Never applied on its own: one text would change several games, and
+        // trash talk about a team may only be venting. The captain decides.
+        return "review";
+      case "sub_offer":
+      case "question":
+        return "review"; // these need the captain
+      case "availability":
+        return this.decideAvailability(message, player, classification, game);
+      case "game_result":
+        return this.decideResult(message, classification, game);
     }
-    if (intent === "opponent_out") {
-      // Never applied on its own: one text would change several games, and
-      // trash talk about a team may only be venting. The captain decides.
+  }
+
+  private async decideResult(
+    message: Message,
+    { result, score, certainty }: GameResultReading,
+    game: Game | null,
+  ): Promise<Outcome> {
+    if (certainty === "ambiguous" || !game) {
       return "review";
     }
-    if (intent !== "availability") {
-      return "review"; // sub offers and questions need the captain
-    }
+    const outcome = await this.gameService.saveResultFromText(message.teamId, {
+      gameId: game.id,
+      messageId: message.id,
+      result,
+      score,
+    });
+    return OUTCOME_FOR_RESULT[outcome];
+  }
+
+  private async decideAvailability(
+    message: Message,
+    player: Player,
+    { status, certainty }: AvailabilityReading,
+    game: Game | null,
+  ): Promise<Outcome> {
     if (certainty === "ambiguous" || status === null || !game) {
       return "review";
     }
@@ -359,22 +422,30 @@ export class MessageServiceImpl implements MessageService {
     return isApplied ? "applied" : "ignored";
   }
 
-  // The game the model named, else the next game if it's within 7 days.
-  // Resolved even for messages headed to review, so the captain sees which
-  // game each one is about.
+  // The game the model named, else the nearest one within 7 days: the last game
+  // for a result, the next for anything else. Resolved even for messages headed
+  // to review, so the captain sees which game each one is about.
   private resolveGame(
+    team: Team,
+    { receivedAt }: Message,
     classification: Classification | null,
-    games: Game[],
-    receivedAt: Date,
+    { played, upcoming }: OfferedGames,
   ): Game | null {
     if (classification?.intent === "opponent_out") {
       return null; // about a team, not one game
     }
+    const isResult = classification?.intent === "game_result";
     const gameId = classification?.gameId ?? null;
     if (gameId !== null) {
-      return games.find((game) => game.id === gameId) ?? null;
+      // A result for a game not started, or availability for one played, is a
+      // misreading: no game, so review, not a slide to the default.
+      const candidates = isResult ? played : upcoming;
+      return candidates.find((game) => game.id === gameId) ?? null;
     }
-    const nextGame = games[0];
+    if (isResult) {
+      return this.lastGameWithinWindow(team, played, receivedAt);
+    }
+    const nextGame = upcoming[0];
     if (!nextGame) {
       return null;
     }
@@ -382,19 +453,71 @@ export class MessageServiceImpl implements MessageService {
     return msUntilNextGame <= DEFAULT_GAME_WINDOW_MS ? nextGame : null;
   }
 
-  private async applyReviewDecision(
+  // Days on the team's clock, not blocks of 24 hours: last Monday's 8:05 game
+  // still counts at 7:30 this Monday in the week the clocks go back.
+  private lastGameWithinWindow(
+    team: Team,
+    played: Game[],
+    receivedAt: Date,
+  ): Game | null {
+    const lastGame = played.at(-1);
+    if (!lastGame) {
+      return null;
+    }
+    const windowEnd = daysLater(
+      lastGame.startsAt,
+      RESULT_WINDOW_DAYS,
+      team.timeZone,
+    );
+    return receivedAt <= windowEnd ? lastGame : null;
+  }
+
+  private async applyResolution(
     message: Message,
-    decision: ReviewDecision,
-    chosenGameId: string | undefined,
+    resolution: ReviewResolution,
   ): Promise<ReviewOutcome> {
-    if (decision === "dismiss") {
+    if (resolution.decision === "dismiss") {
       return NOTHING_APPLIED;
     }
-    if (decision === "out_for_opponent") {
+    const { classification } = message;
+    if (classification?.intent === "game_result") {
+      if (resolution.decision !== "result") {
+        throw new ServiceError(
+          "BAD_REQUEST",
+          "This text is about a result. Save the result or dismiss it.",
+        );
+      }
+      return this.saveReviewedResult(message, classification, resolution);
+    }
+    if (resolution.decision === "result") {
+      throw new ServiceError("BAD_REQUEST", "This text isn't about a result.");
+    }
+    if (resolution.decision === "out_for_opponent") {
       return this.markOutVsOpponent(message);
     }
-    const isApplied = await this.applyToGame(message, decision, chosenGameId);
+    const { decision, gameId } = resolution;
+    const isApplied = await this.applyToGame(message, decision, gameId);
     return { isApplied, updatedGameCount: isApplied ? 1 : 0 };
+  }
+
+  // The text is the evidence only for what it said; anything the captain
+  // changed or filled in is the captain's own.
+  private async saveReviewedResult(
+    message: Message,
+    reading: GameResultReading,
+    { gameId, result }: Extract<ReviewResolution, { decision: "result" }>,
+  ): Promise<ReviewOutcome> {
+    const textScoreline = scorelineFrom(reading);
+    const isWhatTextSaid =
+      textScoreline !== null && isSameScoreline(textScoreline, result);
+    await this.gameService.setResult(message.teamId, {
+      ...result,
+      gameId,
+      ...(isWhatTextSaid
+        ? { source: "sms", messageId: message.id }
+        : { source: "manual" }),
+    });
+    return { isApplied: true, updatedGameCount: 1 };
   }
 
   private async applyToGame(
@@ -473,7 +596,6 @@ export class MessageServiceImpl implements MessageService {
     nameOf: Map<string, string>,
   ): ReviewItem {
     const name = message.playerId ? nameOf.get(message.playerId) : undefined;
-    const reading = message.classification;
     return {
       messageId: message.id,
       from: message.from,
@@ -482,14 +604,18 @@ export class MessageServiceImpl implements MessageService {
       player: message.playerId && name ? { id: message.playerId, name } : null,
       gameId: message.gameId,
       opponent: message.opponent,
-      reading: reading && {
-        intent: reading.intent,
-        status: reading.status,
-        gameId: reading.gameId,
-        opponent: reading.opponent,
-        certainty: reading.certainty,
-        evidence: reading.evidence,
-      },
+      reading: message.classification && this.readingOf(message.classification),
     };
+  }
+
+  // What the text means, without what reading it cost.
+  private readingOf({
+    model,
+    inputTokens,
+    outputTokens,
+    latencyMs,
+    ...reading
+  }: Classification): Reading {
+    return reading;
   }
 }

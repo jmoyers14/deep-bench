@@ -1,4 +1,5 @@
-import type { ReadStatus } from "../../data-access/repositories/MessageRepository/MessageRepository.ts";
+import type { ReadStatus } from "../../classification/Classification.ts";
+import type { GameScoreline } from "../../data-access/repositories/GameRepository/GameRepository.ts";
 import type { ReviewReason } from "../reviewReason.ts";
 
 /** "Texting as" a number on no roster, rather than a player's id. */
@@ -14,6 +15,13 @@ export type ThreadTag =
       opponent: string | null;
       isResolved: boolean;
     }
+  | {
+      outcome: "result_saved";
+      result: GameScoreline;
+      opponent: string | null;
+    }
+  /** It repeated the result already saved. */
+  | { outcome: "result_unchanged"; opponent: string | null }
   | { outcome: "superseded" }
   | { outcome: "ignored" };
 
@@ -51,6 +59,9 @@ export interface DemoPhoneService {
   send(teamId: string, text: DemoText): Promise<void>;
   /** Sends the sample group chat in order; needs the sample team and schedule. */
   playGroupChat(teamId: string): Promise<void>;
-  /** Clears the team's messages (and so its review queue) and availability. */
+  /**
+   * Clears the team's messages (and so its review queue), its availability and
+   * the results that came from texts. Results the captain set stay.
+   */
   reset(teamId: string): Promise<void>;
 }

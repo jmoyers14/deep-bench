@@ -1,6 +1,17 @@
 import { model, Schema } from "mongoose";
 
-/** What the model read in a message, plus what the call cost. */
+const scoreSchema = new Schema(
+  {
+    first: { type: Number, required: true },
+    second: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
+/**
+ * What the model read in a message, plus what the call cost. Flat: a field
+ * that doesn't belong to the intent is null.
+ */
 const classificationSchema = new Schema(
   {
     intent: {
@@ -8,6 +19,7 @@ const classificationSchema = new Schema(
       enum: [
         "availability",
         "opponent_out",
+        "game_result",
         "sub_offer",
         "question",
         "chatter",
@@ -17,6 +29,8 @@ const classificationSchema = new Schema(
     gameId: { type: Schema.Types.ObjectId, default: null },
     opponent: { type: String, default: null },
     status: { type: String, enum: ["in", "out", "maybe", null], default: null },
+    result: { type: String, enum: ["win", "loss", "tie", null], default: null },
+    score: { type: scoreSchema, default: null },
     certainty: { type: String, enum: ["clear", "ambiguous"], required: true },
     evidence: { type: String, default: "" },
     model: { type: String, required: true },

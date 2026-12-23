@@ -46,6 +46,19 @@ export interface GameRepository {
     gameId: string,
     result: GameResult | null,
   ): Promise<boolean>;
+  /**
+   * Writes the result only where it adds to what's saved: the game has none,
+   * or has the same outcome with no score and this one brings the score. One
+   * atomic step, so a different result can't be overwritten however two writes
+   * interleave. Returns whether it was written.
+   */
+  fillInResult(
+    teamId: string,
+    gameId: string,
+    result: GameResult,
+  ): Promise<boolean>;
+  /** Clears every result that came from a text; the captain's own stay. */
+  clearResultsFromTexts(teamId: string): Promise<void>;
   /** Returns false when the team has no such game. */
   remove(teamId: string, gameId: string): Promise<boolean>;
 }

@@ -159,6 +159,31 @@ export class FakeGameRepository implements GameRepository {
     return true;
   }
 
+  async fillInResult(teamId: string, gameId: string, result: GameResult) {
+    const game = this.stored(teamId, gameId);
+    if (!game) {
+      return false;
+    }
+    const saved = game.result;
+    const isMissingThisScore =
+      saved?.outcome === result.outcome &&
+      saved.ourScore === null &&
+      result.ourScore !== null;
+    if (saved && !isMissingThisScore) {
+      return false;
+    }
+    game.result = result;
+    return true;
+  }
+
+  async clearResultsFromTexts(teamId: string) {
+    for (const game of this.games) {
+      if (game.teamId === teamId && game.result?.source === "sms") {
+        game.result = null;
+      }
+    }
+  }
+
   async remove(teamId: string, gameId: string) {
     const index = this.games.findIndex(
       (game) => game.teamId === teamId && game.id === gameId,

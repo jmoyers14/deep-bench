@@ -113,7 +113,7 @@ const ReviewRow = ({
       {item.playerId && isAboutOpponent && (
         <OpponentOutAction item={item} isBusy={isBusy} onDecide={onDecide} />
       )}
-      {item.playerId && !isAboutOpponent && (
+      {item.playerId && !isAboutOpponent && !item.resultReading && (
         <GameActions
           item={item}
           gameOptions={gameOptions}

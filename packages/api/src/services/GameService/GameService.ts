@@ -1,3 +1,4 @@
+import type { ReadScore } from "../../classification/Classification.ts";
 import type { AvailabilityStatus } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
 import type {
   Game,
@@ -6,6 +7,7 @@ import type {
 } from "../../data-access/repositories/GameRepository/GameRepository.ts";
 import type { Player } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import type { CalendarDate, WallTime } from "../../time/zonedTime.ts";
+import type { ResultClaim } from "../gameResult.ts";
 import type { ReviewReason } from "../reviewReason.ts";
 
 export type { Game, GameOutcome, GameScoreline, ReviewReason };
@@ -64,7 +66,8 @@ export interface ReviewItem {
   /**
    * The game the captain is offered first: the one code resolved the text to,
    * or the next game when it has none. Null when there's no game to play, and
-   * for an opponent_out text, which is about a team rather than one game.
+   * for an opponent_out text, which is about a team rather than one game. For
+   * a result, the started game it was resolved to, or null when none matched.
    */
   suggestedGameId: string | null;
   /** Null for a number that isn't on the roster. */
@@ -75,6 +78,15 @@ export interface ReviewItem {
   reason: ReviewReason;
   /** For an opponent_out text: the team the player won't play, if it's on the schedule. */
   opponent: string | null;
+  /**
+   * What a result text said, its two numbers in the order written. Non-null
+   * exactly when the text was read as a game result; the item is then resolved
+   * with a result or dismissed, never as in or out.
+   */
+  resultReading: {
+    outcome: GameOutcome | null;
+    score: ReadScore | null;
+  } | null;
   /** How many games still to play vs `opponent`: what "Out for all N games" covers. */
   opponentGameCount: number;
   receivedAt: Date;
@@ -142,6 +154,15 @@ export type ResultChange = GameScoreline & { gameId: string } & (
     { source: "manual" } | { source: "sms"; messageId: string }
   );
 
+/** What a teammate's text said about how a game ended. */
+export interface TextResult extends ResultClaim {
+  gameId: string;
+  messageId: string;
+}
+
+/** What code did with it: "refused" leaves it for the captain. */
+export type TextResultOutcome = "saved" | "unchanged" | "refused";
+
 /** The team's schedule and results. Every method takes `teamId` first. */
 export interface GameService {
   list(teamId: string): Promise<Schedule>;
@@ -157,5 +178,15 @@ export interface GameService {
    * scores disagree.
    */
   setResult(teamId: string, change: ResultChange): Promise<void>;
+  /**
+   * Saves what a text said about a game that has started, or fills in the
+   * score of the same outcome. "unchanged" when it repeats what's saved;
+   * "refused" when it differs from it, doesn't say who won, or contradicts
+   * itself. A text never replaces a different result.
+   */
+  saveResultFromText(
+    teamId: string,
+    text: TextResult,
+  ): Promise<TextResultOutcome>;
   clearResult(teamId: string, gameId: string): Promise<void>;
 }

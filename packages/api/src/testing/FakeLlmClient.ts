@@ -1,13 +1,11 @@
 import type {
+  Classification,
+  Reading,
+} from "../classification/Classification.ts";
+import type {
   LlmClient,
-  MessageClassification,
   MessageClassificationRequest,
 } from "../integrations/llm/LlmClient.ts";
-
-export type Reading = Pick<
-  MessageClassification,
-  "intent" | "gameId" | "opponent" | "status" | "certainty" | "evidence"
->;
 
 /**
  * Stands in for the model in service tests: answers with whatever `reply`
@@ -20,15 +18,13 @@ export class FakeLlmClient implements LlmClient {
     () => ({
       intent: "chatter",
       gameId: null,
-      opponent: null,
-      status: null,
       certainty: "clear",
       evidence: "",
     });
 
   async classifyMessage(
     request: MessageClassificationRequest,
-  ): Promise<MessageClassification> {
+  ): Promise<Classification> {
     this.requests.push(request);
     const reading = await this.reply(request);
     return {

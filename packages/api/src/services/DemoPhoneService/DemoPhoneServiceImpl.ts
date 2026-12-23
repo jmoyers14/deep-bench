@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { inject, injectable } from "tsyringe";
 import type { AvailabilityRepository } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
-import type { GameRepository } from "../../data-access/repositories/GameRepository/GameRepository.ts";
+import type {
+  Game,
+  GameRepository,
+} from "../../data-access/repositories/GameRepository/GameRepository.ts";
 import type {
   Message,
   MessageRepository,
@@ -26,6 +29,7 @@ import { SMS_WEBHOOK_CLIENT_TOKEN } from "../../integrations/tokens.ts";
 import { GROUP_CHAT } from "../../sample/groupChat.ts";
 import { ServiceError } from "../errors.ts";
 import type { GameService } from "../GameService/GameService.ts";
+import { scorelineFrom } from "../gameResult.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type { TeamService } from "../TeamService/TeamService.ts";
 import { GAME_SERVICE_TOKEN, TEAM_SERVICE_TOKEN } from "../tokens.ts";
@@ -79,7 +83,6 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
       this.gameRepository.list(teamId),
     ]);
     const nameOf = new Map(players.map((player) => [player.id, player.name]));
-    const opponentOf = new Map(games.map((game) => [game.id, game.opponent]));
     return messages.map((message) => ({
       id: message.id,
       senderName: message.playerId
@@ -88,7 +91,7 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
       from: message.from,
       body: message.body,
       receivedAt: message.receivedAt,
-      tag: this.tagFor(message, opponentOf),
+      tag: this.tagFor(message, games),
     }));
   }
 
@@ -120,31 +123,36 @@ export class DemoPhoneServiceImpl implements DemoPhoneService {
     await Promise.all([
       this.messageRepository.removeAllForTeam(teamId),
       this.availabilityRepository.removeAllForTeam(teamId),
+      this.gameRepository.clearResultsFromTexts(teamId),
     ]);
   }
 
-  private tagFor(message: Message, opponentOf: Map<string, string>): ThreadTag {
-    if (message.outcome === "ignored") {
-      // A clear availability text is only ignored when a newer one already
-      // stands; anything else ignored wasn't about a game.
-      return message.classification?.intent === "availability"
-        ? { outcome: "superseded" }
-        : { outcome: "ignored" };
-    }
+  private tagFor(message: Message, schedule: Game[]): ThreadTag {
     if (message.outcome === "review") {
       return {
         outcome: "review",
-        reason: reviewReasonFor(message),
+        reason: reviewReasonFor(message, schedule),
         opponent: message.opponent,
         isResolved: message.resolvedAt !== null,
       };
     }
-    const { gameId } = message;
-    return {
-      outcome: "applied",
-      status: message.classification?.status ?? null,
-      opponent: gameId ? (opponentOf.get(gameId) ?? null) : null,
-    };
+    const { classification, outcome } = message;
+    const game = schedule.find(({ id }) => id === message.gameId);
+    const opponent = game?.opponent ?? null;
+    if (classification?.intent === "game_result") {
+      const result = scorelineFrom(classification);
+      // Ignored means it repeated what was saved.
+      return outcome === "applied" && result
+        ? { outcome: "result_saved", result, opponent }
+        : { outcome: "result_unchanged", opponent };
+    }
+    if (classification?.intent !== "availability") {
+      return { outcome: "ignored" }; // wasn't about a game
+    }
+    // A clear availability text is only ignored when a newer one already stands.
+    return outcome === "ignored"
+      ? { outcome: "superseded" }
+      : { outcome: "applied", status: classification.status, opponent };
   }
 
   private async phoneOf(teamId: string, senderId: string): Promise<string> {
