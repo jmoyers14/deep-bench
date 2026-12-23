@@ -71,8 +71,9 @@ relies only on the 7-day default (game 1 is always within 7 days). The day
 labels are flavor for the README, not part of the message.
 
 Expected labels make this the classifier's eval: `gameId` is what the model
-should return (`null` when the message doesn't name a game), and **Outcome** is
-what code does with it.
+should return (`null` when the message doesn't name a game), **Opponent** is
+the team named by an `opponent_out` text (`null` for every other message), and
+**Outcome** is what code does with it.
 
 | # | From | Flavor | Message | Intent | Status | gameId | Certainty | Outcome |
 |---|---|---|---|---|---|---|---|---|
@@ -93,6 +94,7 @@ what code does with it.
 | 15 | Portman | Mon PM | "let's gooo" | chatter | null | null | clear | ignored |
 | 16 | Jesse | Mon PM | "oh and I'm in btw" | availability | in | null | clear | applied → game 1 |
 | 17 | Kenny | Mon PM | "running late but still in" | availability | in | null | clear | applied → game 1 (already in) |
+| 18 | Portman | Mon PM | "never playing sin bin again after last time" | opponent_out (opponent: Sin Bin) | null | null | clear | review ("Out vs Sin Bin": games 2 and 7) |
 
 **What each one exercises:**
 
@@ -112,10 +114,17 @@ what code does with it.
 - **#17 "running late":** being late isn't a hedge; a repeat in changes nothing.
 - **#2, #3, #4, #7, #9, #12, #14, #16, #17 no game named:** code's 7-day
   default picks game 1.
+- **#18 out against an opponent:** one text about every game vs a team. It
+  always goes to review, never applied on its own: it changes several games,
+  and it may only be venting. Portman's "in" for game 1 (#9) stands: game 1 is
+  vs Pylon Kings, and the text names no single game. Approving it marks him out
+  for the Sin Bin games on the schedule now (games 2 and 7).
 
 **After the replay, game 1 should read:** *Ready — 8 skaters + goalie*. In:
 Goldberg (G), Kenny, Connie, Fulton, Portman, Russ, Guy, Charlie, Jesse; out:
-Averman; no reply: Banks, Mendoza. Needs review holds two items: Banks's
-two-games text and the unknown number offering to play goal: something for
-the captain to act on (mark Banks in for Sin Bin, dismiss the offer) without
-anything blocking the game.
+Averman; no reply: Banks, Mendoza. Needs review holds three items: Banks's
+two-games text, the unknown number offering to play goal, and Portman's "Out vs
+Sin Bin": something for the captain to act on (mark Banks in for Sin Bin,
+dismiss the offer, mark Portman out for both Sin Bin games) without anything
+blocking the game. Games 2 and 7 (Sin Bin) have no statuses until the captain
+does.

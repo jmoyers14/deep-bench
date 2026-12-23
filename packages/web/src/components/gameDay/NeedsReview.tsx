@@ -1,12 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { countOf } from "../../format.ts";
 import { type ReviewItem, trpc } from "../../trpc.ts";
 import { Button } from "../../ui/Button.tsx";
 import { ErrorLine } from "../../ui/Card.tsx";
-import { REVIEW_REASON_LABELS } from "./gameDayCopy.ts";
+import {
+  opponentOutActionLabelFor,
+  reviewReasonLabelFor,
+} from "./gameDayCopy.ts";
 import { invalidateGameDay } from "./invalidateGameDay.ts";
 
-type Decision = "in" | "out" | "dismiss";
+type Decision = "in" | "out" | "out_for_opponent" | "dismiss";
 
 /** A game the captain can apply a review item to, labeled for a picker. */
 export interface GameOption {
@@ -36,12 +40,21 @@ export const NeedsReview = ({
     resolve.mutate(
       { messageId: item.messageId, decision, gameId: gameId || undefined },
       {
-        onSuccess: ({ isApplied }) => {
-          if (decision !== "dismiss" && !isApplied) {
-            setKeptNotice(
-              `${item.senderName ?? "That player"} has a newer status for that game, so it was kept.`,
-            );
+        onSuccess: ({ isApplied, updatedGameCount }) => {
+          if (decision === "dismiss" || isApplied) {
+            return;
           }
+          const sender = item.senderName ?? "That player";
+          if (decision === "out_for_opponent") {
+            const keptCount = item.opponentGameCount - updatedGameCount;
+            setKeptNotice(
+              `${sender} has a newer status for ${countOf(keptCount, "game")} vs ${item.opponent}, so it was kept.`,
+            );
+            return;
+          }
+          setKeptNotice(
+            `${sender} has a newer status for that game, so it was kept.`,
+          );
         },
       },
     );
@@ -91,57 +104,120 @@ const ReviewRow = ({
   isBusy: boolean;
   onDecide: (decision: Decision, gameId: string) => void;
 }) => {
+  const isAboutOpponent =
+    item.reason === "opponent_out" || item.reason === "unknown_opponent";
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-review-soft px-3 py-2.5">
+      <div className="min-w-0 flex-[1_1_240px]">
+        <div className="text-sm font-medium text-review-ink">
+          {item.senderName ?? "Unknown number"} · {reviewReasonLabelFor(item)}
+        </div>
+        <div className="text-[15px] text-heading">“{item.body}”</div>
+      </div>
+      {item.playerId && isAboutOpponent && (
+        <OpponentOutAction item={item} isBusy={isBusy} onDecide={onDecide} />
+      )}
+      {item.playerId && !isAboutOpponent && (
+        <GameActions
+          item={item}
+          gameOptions={gameOptions}
+          isBusy={isBusy}
+          onDecide={onDecide}
+        />
+      )}
+      <Button
+        size="sm"
+        disabled={isBusy}
+        onClick={() => onDecide("dismiss", "")}
+      >
+        Dismiss
+      </Button>
+    </div>
+  );
+};
+
+/** A text about one game: pick the game, then mark the player in or out. */
+const GameActions = ({
+  item,
+  gameOptions,
+  isBusy,
+  onDecide,
+}: {
+  item: ReviewItem;
+  gameOptions: GameOption[];
+  isBusy: boolean;
+  onDecide: (decision: Decision, gameId: string) => void;
+}) => {
   // Starts on the game code suggested; the captain can move it (Banks: "can't
   // do monday but I'm in for sin bin").
   const [gameId, setGameId] = useState(item.suggestedGameId ?? "");
   const canApply = gameId !== "" && !isBusy;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-review-soft px-3 py-2.5">
-      <div className="min-w-0 flex-[1_1_240px]">
-        <div className="text-sm font-medium text-review-ink">
-          {item.senderName ?? "Unknown number"} ·{" "}
-          {REVIEW_REASON_LABELS[item.reason]}
-        </div>
-        <div className="text-[15px] text-heading">“{item.body}”</div>
-      </div>
-      {item.playerId && (
-        <>
-          <select
-            aria-label={`Game for ${item.senderName ?? "this text"}`}
-            className="h-9 max-w-[220px] rounded-lg border border-gray-300 bg-card px-2 text-sm text-heading tabular-nums focus-ring"
-            value={gameId}
-            onChange={(event) => setGameId(event.target.value)}
-          >
-            {gameOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            disabled={!canApply}
-            onClick={() => onDecide("in", gameId)}
-          >
-            Mark in
-          </Button>
-          <Button
-            size="sm"
-            disabled={!canApply}
-            onClick={() => onDecide("out", gameId)}
-          >
-            Mark out
-          </Button>
-        </>
-      )}
+    <>
+      <select
+        aria-label={`Game for ${item.senderName ?? "this text"}`}
+        className="h-9 max-w-[220px] rounded-lg border border-gray-300 bg-card px-2 text-sm text-heading tabular-nums focus-ring"
+        value={gameId}
+        onChange={(event) => setGameId(event.target.value)}
+      >
+        {gameOptions.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
       <Button
         size="sm"
-        disabled={isBusy}
-        onClick={() => onDecide("dismiss", gameId)}
+        disabled={!canApply}
+        onClick={() => onDecide("in", gameId)}
       >
-        Dismiss
+        Mark in
       </Button>
-    </div>
+      <Button
+        size="sm"
+        disabled={!canApply}
+        onClick={() => onDecide("out", gameId)}
+      >
+        Mark out
+      </Button>
+    </>
+  );
+};
+
+/**
+ * A text swearing off a team: one action for every game against them still to
+ * play, or a note when there are none to change.
+ */
+const OpponentOutAction = ({
+  item,
+  isBusy,
+  onDecide,
+}: {
+  item: ReviewItem;
+  isBusy: boolean;
+  onDecide: (decision: Decision, gameId: string) => void;
+}) => {
+  if (!item.opponent) {
+    return null; // the reason already says the team isn't on the schedule
+  }
+  if (item.opponentGameCount === 0) {
+    return (
+      <span className="text-sm text-muted">
+        No games left vs {item.opponent}
+      </span>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      disabled={isBusy}
+      onClick={() => onDecide("out_for_opponent", "")}
+    >
+      <span className="tabular-nums">
+        {opponentOutActionLabelFor(item.opponent, item.opponentGameCount)}
+      </span>
+    </Button>
   );
 };

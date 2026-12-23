@@ -79,6 +79,7 @@ describe("DemoPhoneService.send", () => {
     llmClient.reply = () => ({
       intent: "availability",
       gameId: pylonKings.id,
+      opponent: null,
       status: "in",
       certainty: "clear",
       evidence: "I'm in monday",
@@ -108,6 +109,7 @@ describe("DemoPhoneService.send", () => {
     llmClient.reply = (request) => ({
       intent: "availability",
       gameId: pylonKings.id,
+      opponent: null,
       status: request.body === "actually out" ? "out" : "in",
       certainty: "clear",
       evidence: request.body,
@@ -139,6 +141,7 @@ describe("DemoPhoneService.send", () => {
     llmClient.reply = () => ({
       intent: "chatter",
       gameId: null,
+      opponent: null,
       status: null,
       certainty: "clear",
       evidence: "nice goal last week",
@@ -214,6 +217,51 @@ describe("DemoPhoneService.playGroupChat", () => {
     expect(thread.map((message) => message.body)).toEqual(
       GROUP_CHAT.map((text) => text.body),
     );
+  });
+
+  test("read as scripted, the chat leaves game 1 ready, with Portman still in after swearing off Sin Bin", async () => {
+    const {
+      demoPhoneService,
+      gameService,
+      llmClient,
+      teamA,
+      playerNamed,
+      gamesOf,
+    } = await setUp();
+    const games = await gamesOf(teamA.id);
+    const portman = await playerNamed(teamA.id, "Dean Portman");
+    llmClient.reply = ({ body }) => {
+      const expected = GROUP_CHAT.find((text) => text.body === body)?.expected;
+      if (!expected?.intent || !expected.certainty) {
+        throw new Error(`no scripted reading for "${body}"`);
+      }
+      const { intent, status, gameNumber, certainty, opponent } = expected;
+      return {
+        intent,
+        status: status === "any" ? "out" : status,
+        gameId:
+          typeof gameNumber === "number" ? games[gameNumber - 1].id : null,
+        opponent,
+        certainty,
+        evidence: body,
+      };
+    };
+
+    await demoPhoneService.playGroupChat(teamA.id);
+
+    const { games: dashboards, reviewItems } = await gameService.fetchDashboard(
+      teamA.id,
+    );
+    const [game1] = dashboards;
+    expect(game1.readiness).toEqual({ state: "ready", skatersIn: 8 });
+    expect(
+      game1.players.find((row) => row.player.id === portman.id)?.status,
+    ).toBe("in");
+    expect(reviewItems.map((item) => item.reason)).toEqual([
+      "hedged",
+      "unknown_sender",
+      "opponent_out",
+    ]);
   });
 
   test("needs the sample team and schedule, and sends nothing without them", async () => {

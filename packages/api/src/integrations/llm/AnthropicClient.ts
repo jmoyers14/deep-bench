@@ -21,7 +21,7 @@ import {
 // one-line message well, and the certainty rule sends anything unclear to a
 // person anyway.
 const CLASSIFIER_MODEL = "claude-haiku-5-5";
-// The answer is five short fields.
+// The answer is six short fields.
 const CLASSIFIER_MAX_TOKENS = 1_024;
 
 /**
@@ -58,6 +58,7 @@ export class AnthropicClient implements LlmClient {
     const classification: MessageClassification = {
       intent: reading.intent,
       gameId: reading.gameId,
+      opponent: reading.opponent,
       status: reading.status,
       certainty: reading.certainty,
       evidence: reading.evidence,
@@ -79,9 +80,10 @@ export class AnthropicClient implements LlmClient {
   }
 
   private parseMessage(request: MessageClassificationRequest) {
-    const schema = buildMessageReadingSchema(
-      request.games.map((game) => game.id),
-    );
+    const schema = buildMessageReadingSchema({
+      gameIds: request.games.map((game) => game.id),
+      opponents: request.opponents,
+    });
     // parse() validates the output before returning, so an invalid answer
     // throws here; the caller still checks stop_reason.
     return this.anthropic.messages.parse({

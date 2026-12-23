@@ -31,11 +31,14 @@ import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { readableDateTimeIn } from "../../time/zonedTime.ts";
 import type { AvailabilityService } from "../AvailabilityService/AvailabilityService.ts";
 import { ServiceError } from "../errors.ts";
+import { upcomingGamesVs } from "../opponentGames.ts";
 import { AVAILABILITY_SERVICE_TOKEN } from "../tokens.ts";
 import { isValidWebhookSignature } from "../webhookSignature.ts";
 import type {
   MessageService,
+  ReviewDecision,
   ReviewItem,
+  ReviewOutcome,
   ReviewResolution,
   SmsDelivery,
 } from "./MessageService.ts";
@@ -59,6 +62,11 @@ const deliverySchema = z.object({
 });
 
 type Delivery = z.infer<typeof deliverySchema>;
+
+const NOTHING_APPLIED: ReviewOutcome = {
+  isApplied: false,
+  updatedGameCount: 0,
+};
 
 @injectable()
 export class MessageServiceImpl implements MessageService {
@@ -91,13 +99,21 @@ export class MessageServiceImpl implements MessageService {
     if (!player) {
       return; // stored in review, unread: an unknown number never reaches the model
     }
-    const games = await this.upcomingGames(team, message.receivedAt);
-    const classification = await this.classify(team, message, player, games);
+    const schedule = await this.gameRepository.list(team.id);
+    const games = this.upcomingGames(schedule, message.receivedAt);
+    const classification = await this.classify(team, message, player, {
+      games,
+      opponents: this.opponentsOn(schedule),
+    });
     const game = this.resolveGame(classification, games, message.receivedAt);
     const outcome = await this.decide(message, player, classification, game);
     await this.messageRepository.update(team.id, message.id, {
       playerId: player.id,
       gameId: game?.id ?? null,
+      opponent:
+        classification?.intent === "opponent_out"
+          ? classification.opponent
+          : null,
       classification,
       outcome,
     });
@@ -116,7 +132,7 @@ export class MessageServiceImpl implements MessageService {
     teamId: string,
     messageId: string,
     { decision, gameId }: ReviewResolution,
-  ): Promise<{ isApplied: boolean }> {
+  ): Promise<ReviewOutcome> {
     const message = await this.messageRepository.findById(teamId, messageId);
     if (!message) {
       throw new ServiceError("NOT_FOUND", "Message not found.");
@@ -128,15 +144,17 @@ export class MessageServiceImpl implements MessageService {
       );
     }
     if (message.resolvedAt) {
-      return { isApplied: false }; // already handled, e.g. a double click
+      return NOTHING_APPLIED; // already handled, e.g. a double click
     }
-    const isApplied =
-      decision !== "dismiss" &&
-      (await this.applyReviewDecision(message, decision, gameId));
+    const reviewOutcome = await this.applyReviewDecision(
+      message,
+      decision,
+      gameId,
+    );
     await this.messageRepository.update(teamId, messageId, {
       resolvedAt: this.clock.now(),
     });
-    return { isApplied };
+    return reviewOutcome;
   }
 
   // Runs before any other work: nothing is parsed, stored or read for a
@@ -183,6 +201,7 @@ export class MessageServiceImpl implements MessageService {
       body: delivery.Body,
       receivedAt: this.clock.now(),
       providerMessageId: delivery.MessageSid,
+      opponent: null,
       classification: null,
       outcome: "review",
       resolvedAt: null,
@@ -206,11 +225,16 @@ export class MessageServiceImpl implements MessageService {
     return player;
   }
 
-  private async upcomingGames(team: Team, after: Date): Promise<Game[]> {
-    const games = await this.gameRepository.list(team.id);
-    return games
+  private upcomingGames(schedule: Game[], after: Date): Game[] {
+    return schedule
       .filter((game) => game.startsAt > after)
       .slice(0, OFFERED_GAME_COUNT);
+  }
+
+  // Every team on the schedule, not just the next few games: a player
+  // swearing off Sin Bin may not have a Sin Bin game for weeks.
+  private opponentsOn(schedule: Game[]): string[] {
+    return [...new Set(schedule.map((game) => game.opponent))];
   }
 
   // A failed call or an unusable answer returns null: the message goes to
@@ -219,7 +243,7 @@ export class MessageServiceImpl implements MessageService {
     team: Team,
     message: Message,
     player: Player,
-    games: Game[],
+    { games, opponents }: { games: Game[]; opponents: string[] },
   ): Promise<Classification | null> {
     try {
       const earlier = await this.messageRepository.listRecentFromPlayer(
@@ -234,6 +258,7 @@ export class MessageServiceImpl implements MessageService {
           id: game.id,
           label: `${readableDateTimeIn(game.startsAt, team.timeZone)} vs ${game.opponent}`,
         })),
+        opponents,
         earlierMessages: earlier.reverse().map((earlierMessage) => ({
           sentAt: readableDateTimeIn(earlierMessage.receivedAt, team.timeZone),
           body: earlierMessage.body,
@@ -242,6 +267,11 @@ export class MessageServiceImpl implements MessageService {
       return {
         ...classification,
         gameId: this.offeredGameId(classification.gameId, games, message),
+        opponent: this.offeredOpponent(
+          classification.opponent,
+          opponents,
+          message,
+        ),
       };
     } catch (error) {
       this.logger.error(
@@ -269,6 +299,21 @@ export class MessageServiceImpl implements MessageService {
     return null;
   }
 
+  private offeredOpponent(
+    opponent: string | null,
+    opponents: string[],
+    message: Message,
+  ): string | null {
+    if (opponent === null || opponents.includes(opponent)) {
+      return opponent;
+    }
+    this.logger.warn(
+      { messageId: message.id, opponent },
+      "model named an opponent it wasn't offered; treating it as none",
+    );
+    return null;
+  }
+
   private async decide(
     message: Message,
     player: Player,
@@ -281,6 +326,11 @@ export class MessageServiceImpl implements MessageService {
     const { intent, certainty, status } = classification;
     if (intent === "chatter") {
       return "ignored";
+    }
+    if (intent === "opponent_out") {
+      // Never applied on its own: one text would change several games, and
+      // trash talk about a team may only be venting. The captain decides.
+      return "review";
     }
     if (intent !== "availability") {
       return "review"; // sub offers and questions need the captain
@@ -309,6 +359,9 @@ export class MessageServiceImpl implements MessageService {
     games: Game[],
     receivedAt: Date,
   ): Game | null {
+    if (classification?.intent === "opponent_out") {
+      return null; // about a team, not one game
+    }
     const gameId = classification?.gameId ?? null;
     if (gameId !== null) {
       return games.find((game) => game.id === gameId) ?? null;
@@ -323,16 +376,26 @@ export class MessageServiceImpl implements MessageService {
 
   private async applyReviewDecision(
     message: Message,
+    decision: ReviewDecision,
+    chosenGameId: string | undefined,
+  ): Promise<ReviewOutcome> {
+    if (decision === "dismiss") {
+      return NOTHING_APPLIED;
+    }
+    if (decision === "out_for_opponent") {
+      return this.markOutVsOpponent(message);
+    }
+    const isApplied = await this.applyToGame(message, decision, chosenGameId);
+    return { isApplied, updatedGameCount: isApplied ? 1 : 0 };
+  }
+
+  private async applyToGame(
+    message: Message,
     status: "in" | "out",
     chosenGameId: string | undefined,
   ): Promise<boolean> {
+    const playerId = this.rosterPlayerOf(message);
     const gameId = chosenGameId ?? message.gameId;
-    if (!message.playerId) {
-      throw new ServiceError(
-        "BAD_REQUEST",
-        "This number isn't on the roster. Dismiss it and add the teammate first.",
-      );
-    }
     if (!gameId) {
       throw new ServiceError("BAD_REQUEST", "Choose the game to apply it to.");
     }
@@ -340,12 +403,61 @@ export class MessageServiceImpl implements MessageService {
     // another team's schedule.
     return this.availabilityService.set(message.teamId, {
       gameId,
-      playerId: message.playerId,
+      playerId,
       status,
       source: "sms",
       messageId: message.id,
       setAt: message.receivedAt,
     });
+  }
+
+  // The games on the schedule now, not ones added later: a standing rule per
+  // opponent is out of scope (README).
+  private async markOutVsOpponent(message: Message): Promise<ReviewOutcome> {
+    const playerId = this.rosterPlayerOf(message);
+    const { opponent } = message;
+    if (!opponent) {
+      throw new ServiceError(
+        "BAD_REQUEST",
+        "This text doesn't name a team on the schedule.",
+      );
+    }
+    const schedule = await this.gameRepository.list(message.teamId);
+    const games = upcomingGamesVs(schedule, opponent, this.clock.now());
+    if (games.length === 0) {
+      throw new ServiceError(
+        "BAD_REQUEST",
+        `There are no upcoming games vs ${opponent}.`,
+      );
+    }
+    // As that message, game by game, so a newer text about one game still wins.
+    const results = await Promise.all(
+      games.map((game) =>
+        this.availabilityService.set(message.teamId, {
+          gameId: game.id,
+          playerId,
+          status: "out",
+          source: "sms",
+          messageId: message.id,
+          setAt: message.receivedAt,
+        }),
+      ),
+    );
+    const updatedGameCount = results.filter(Boolean).length;
+    return {
+      isApplied: updatedGameCount === games.length,
+      updatedGameCount,
+    };
+  }
+
+  private rosterPlayerOf(message: Message): string {
+    if (!message.playerId) {
+      throw new ServiceError(
+        "BAD_REQUEST",
+        "This number isn't on the roster. Dismiss it and add the teammate first.",
+      );
+    }
+    return message.playerId;
   }
 
   private toReviewItem(
@@ -361,10 +473,12 @@ export class MessageServiceImpl implements MessageService {
       receivedAt: message.receivedAt,
       player: message.playerId && name ? { id: message.playerId, name } : null,
       gameId: message.gameId,
+      opponent: message.opponent,
       reading: reading && {
         intent: reading.intent,
         status: reading.status,
         gameId: reading.gameId,
+        opponent: reading.opponent,
         certainty: reading.certainty,
         evidence: reading.evidence,
       },

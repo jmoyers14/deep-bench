@@ -16,6 +16,7 @@ const UNKNOWN_NUMBER = "+17605550199";
 const reading = (overrides: Partial<Reading>): Reading => ({
   intent: "availability",
   gameId: null,
+  opponent: null,
   status: "in",
   certainty: "clear",
   evidence: "in",
@@ -310,6 +311,7 @@ describe("MessageService.receive: decide", () => {
     expect(storedMessages()[0].classification).toEqual({
       intent: "chatter",
       gameId: null,
+      opponent: null,
       status: null,
       certainty: "clear",
       evidence: "",
@@ -530,7 +532,7 @@ describe("MessageService.resolve", () => {
       decision: "in",
     });
 
-    expect(result).toEqual({ isApplied: true });
+    expect(result).toEqual({ isApplied: true, updatedGameCount: 1 });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({
       status: "in",
       source: "sms",
@@ -602,7 +604,7 @@ describe("MessageService.resolve", () => {
       decision: "in",
     });
 
-    expect(result).toEqual({ isApplied: false });
+    expect(result).toEqual({ isApplied: false, updatedGameCount: 0 });
     expect(statusOf(averman.id, games[0].id)).toMatchObject({ status: "out" });
     expect(await messageService.listReviewQueue(team.id)).toEqual([]);
   });
@@ -727,6 +729,7 @@ describe("MessageService: team scoping", () => {
     await repositories.messageRepository.createOnce(teamB.id, {
       playerId: playerB.id,
       gameId: null,
+      opponent: null,
       from: "+17605550150",
       body: "team B's text",
       receivedAt: new Date("2026-12-09T18:00:00Z"),
@@ -743,5 +746,209 @@ describe("MessageService: team scoping", () => {
       games.slice(0, 3).map((game) => game.id),
     );
     expect(request.earlierMessages).toEqual([]);
+  });
+});
+
+describe("MessageService: out against an opponent", () => {
+  /**
+   * Adds a second Sin Bin game past the next three, a Sin Bin game already
+   * played, and a sixth opponent the next games don't include.
+   */
+  const opponentSetUp = async () => {
+    const context = await setUp();
+    const { gameRepository } = context.repositories;
+    const gameAt = (startsAt: string, opponent: string) =>
+      gameRepository.create(context.team.id, {
+        startsAt: new Date(startsAt),
+        opponent,
+        rink: "East Rink",
+      });
+    const playedSinBin = await gameAt("2026-12-08T02:15:00Z", "Sin Bin");
+    const laterSinBin = await gameAt("2027-01-19T02:15:00Z", "Sin Bin");
+    await gameAt("2027-01-12T04:05:00Z", "Wet Floor Signs");
+    const sinBinOut = reading({
+      intent: "opponent_out",
+      opponent: "Sin Bin",
+      status: null,
+      evidence: "never playing sin bin again",
+    });
+    return {
+      ...context,
+      playedSinBin,
+      sinBin: context.games[1],
+      laterSinBin,
+      sinBinOut,
+    };
+  };
+
+  const sendSinBinOut = async (
+    context: Awaited<ReturnType<typeof opponentSetUp>>,
+  ) => {
+    context.replyWith(context.sinBinOut);
+    await context.messageService.receive(
+      context.signedDelivery(PORTMAN, "never playing sin bin again"),
+    );
+    return context.storedMessages().at(-1)?.id ?? "";
+  };
+
+  test("the model is offered every opponent on the schedule, not just the next three games'", async () => {
+    const context = await opponentSetUp();
+
+    await sendSinBinOut(context);
+
+    expect([...context.llmClient.requests[0].opponents].sort()).toEqual([
+      "Biscuit Bandits",
+      "Five Hole Society",
+      "Pylon Kings",
+      "Sin Bin",
+      "Wet Floor Signs",
+    ]);
+  });
+
+  test("a clear opponent_out text always goes to review, stores the opponent, and changes nothing", async () => {
+    const context = await opponentSetUp();
+
+    const messageId = await sendSinBinOut(context);
+
+    expect(context.storedMessages().at(-1)).toMatchObject({
+      outcome: "review",
+      opponent: "Sin Bin",
+      gameId: null,
+    });
+    expect(context.repositories.availabilityRepository.availabilities).toEqual(
+      [],
+    );
+    const queue = await context.messageService.listReviewQueue(context.team.id);
+    expect(queue).toEqual([
+      expect.objectContaining({ messageId, opponent: "Sin Bin" }),
+    ]);
+  });
+
+  test("an opponent the model wasn't offered is treated as none", async () => {
+    const context = await opponentSetUp();
+    context.replyWith({ ...context.sinBinOut, opponent: "Anaheim Ducks" });
+
+    await context.messageService.receive(
+      context.signedDelivery(PORTMAN, "never playing the ducks again"),
+    );
+
+    const [stored] = context.storedMessages();
+    expect(stored.classification?.opponent).toBeNull();
+    expect(stored).toMatchObject({ outcome: "review", opponent: null });
+    const resolving = context.messageService.resolve(
+      context.team.id,
+      stored.id,
+      { decision: "out_for_opponent" },
+    );
+    await expect(resolving).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  test("an opponent on an availability reading isn't stored as a team the player won't play", async () => {
+    const context = await opponentSetUp();
+    context.replyWith(
+      reading({
+        status: "out",
+        gameId: context.sinBin.id,
+        opponent: "Sin Bin",
+      }),
+    );
+
+    await context.messageService.receive(
+      context.signedDelivery(PORTMAN, "can't do sin bin on the 21st"),
+    );
+
+    expect(context.storedMessages()[0]).toMatchObject({
+      outcome: "applied",
+      opponent: null,
+    });
+  });
+
+  test("resolving marks the player out for exactly the upcoming games vs that opponent", async () => {
+    const context = await opponentSetUp();
+    const messageId = await sendSinBinOut(context);
+
+    const result = await context.messageService.resolve(
+      context.team.id,
+      messageId,
+      { decision: "out_for_opponent" },
+    );
+
+    expect(result).toEqual({ isApplied: true, updatedGameCount: 2 });
+    const rows = context.repositories.availabilityRepository.availabilities;
+    expect(rows.map((row) => row.gameId).sort()).toEqual(
+      [context.sinBin.id, context.laterSinBin.id].sort(),
+    );
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        playerId: context.portman.id,
+        status: "out",
+        source: "sms",
+        messageId,
+      });
+    }
+    expect(
+      await context.messageService.listReviewQueue(context.team.id),
+    ).toEqual([]);
+  });
+
+  test("a newer text about one of those games still wins", async () => {
+    const context = await opponentSetUp();
+    const messageId = await sendSinBinOut(context);
+    context.advanceMinutes(10);
+    context.replyWith(reading({ status: "in", gameId: context.sinBin.id }));
+    await context.messageService.receive(
+      context.signedDelivery(PORTMAN, "ok fine I'm in for sin bin on the 21st"),
+    );
+
+    const result = await context.messageService.resolve(
+      context.team.id,
+      messageId,
+      { decision: "out_for_opponent" },
+    );
+
+    expect(result).toEqual({ isApplied: false, updatedGameCount: 1 });
+    expect(
+      context.statusOf(context.portman.id, context.sinBin.id),
+    ).toMatchObject({ status: "in" });
+    expect(
+      context.statusOf(context.portman.id, context.laterSinBin.id),
+    ).toMatchObject({ status: "out", messageId });
+  });
+
+  test("with no games left vs that opponent, resolving is a bad request and the text stays in review", async () => {
+    const context = await opponentSetUp();
+    const messageId = await sendSinBinOut(context);
+    context.setNow(new Date("2027-02-01T00:00:00Z"));
+
+    const resolving = context.messageService.resolve(
+      context.team.id,
+      messageId,
+      { decision: "out_for_opponent" },
+    );
+
+    await expect(resolving).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(
+      await context.messageService.listReviewQueue(context.team.id),
+    ).toHaveLength(1);
+  });
+
+  test("another team's opponent_out text is not found, and nothing changes", async () => {
+    const context = await opponentSetUp();
+    const messageId = await sendSinBinOut(context);
+    const teamB = await context.repositories.teamRepository.create({
+      ownerUserId: "captain_b",
+      name: "Other Team",
+      timeZone: PACIFIC,
+      webhookSecret: "secret-b",
+    });
+
+    const resolving = context.messageService.resolve(teamB.id, messageId, {
+      decision: "out_for_opponent",
+    });
+
+    await expect(resolving).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(context.repositories.availabilityRepository.availabilities).toEqual(
+      [],
+    );
   });
 });

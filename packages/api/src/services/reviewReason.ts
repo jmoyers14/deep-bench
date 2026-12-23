@@ -6,6 +6,8 @@ export type ReviewReason =
   | "unreadable"
   | "question"
   | "sub_offer"
+  | "opponent_out"
+  | "unknown_opponent"
   | "hedged"
   | "no_game";
 
@@ -23,6 +25,9 @@ export const reviewReasonFor = (message: Message): ReviewReason => {
   }
   if (classification.intent === "sub_offer") {
     return "sub_offer";
+  }
+  if (classification.intent === "opponent_out") {
+    return message.opponent ? "opponent_out" : "unknown_opponent";
   }
   if (classification.certainty === "ambiguous") {
     return "hedged";
