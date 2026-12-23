@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { Game } from "../../trpc.ts";
+import type { Game, GameResult, PastGame } from "../../trpc.ts";
 import {
+  evidenceLabelFor,
   missingResultsNoteFor,
   readingLabelFor,
   recordLabelFor,
@@ -9,7 +10,6 @@ import {
   resultTagLabelFor,
   startedGames,
 } from "./resultCopy.ts";
-import type { GameResult, PastGame } from "./resultsContract.ts";
 
 const won = (ourScore: number, theirScore: number): GameResult => ({
   outcome: "win",
@@ -205,5 +205,33 @@ describe("resultTagLabelFor", () => {
     expect(
       resultTagLabelFor({ outcome: "result_unchanged", opponent: null }),
     ).toBe("No change · already saved");
+  });
+});
+
+describe("evidenceLabelFor", () => {
+  test("quotes the text and names its sender", () => {
+    expect(
+      evidenceLabelFor({
+        source: "sms",
+        body: "Beat Sin Bin 5-3 boys",
+        senderName: "Lester Averman",
+      }),
+    ).toBe("“Beat Sin Bin 5-3 boys” · Lester Averman");
+  });
+
+  test("a sender who left the roster isn't named", () => {
+    expect(
+      evidenceLabelFor({ source: "sms", body: "we won!!", senderName: null }),
+    ).toBe("“we won!!”");
+  });
+
+  test("a text that's gone isn't quoted as empty", () => {
+    expect(
+      evidenceLabelFor({ source: "sms", body: "", senderName: null }),
+    ).toBe("From a text");
+  });
+
+  test("the captain's own entry", () => {
+    expect(evidenceLabelFor({ source: "manual" })).toBe("Set by you");
   });
 });

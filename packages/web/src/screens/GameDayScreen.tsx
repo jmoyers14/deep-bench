@@ -4,6 +4,8 @@ import { useState } from "react";
 import { DemoPhone } from "../components/gameDay/DemoPhone.tsx";
 import { GameCard } from "../components/gameDay/GameCard.tsx";
 import { NeedsReview } from "../components/gameDay/NeedsReview.tsx";
+import { Results } from "../components/gameDay/Results.tsx";
+import { TeamRecord } from "../components/gameDay/TeamRecord.tsx";
 import { HeaderBar } from "../components/Layout.tsx";
 import { countOf, formatGameDate } from "../format.ts";
 import { type Game, type Roster, type Team, trpc } from "../trpc.ts";
@@ -29,14 +31,21 @@ export const GameDayScreen = ({
   const navigate = useNavigate();
   const roster = useQuery(trpc.team.roster.queryOptions());
   const players = roster.data?.players ?? [];
+  // The same query GameDay polls below, so the header adds no request.
+  const record = useQuery(
+    trpc.games.dashboard.queryOptions(undefined, {
+      select: (dashboard) => dashboard.record,
+    }),
+  );
 
   return (
     <div className="flex min-h-screen flex-col">
       <HeaderBar>
-        <div className="flex items-baseline gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <span className="text-[17px] font-medium text-heading">
             {team.name || "Your team"}
           </span>
+          {record.data && <TeamRecord record={record.data} />}
           <span className="text-sm text-muted tabular-nums">
             {countOf(players.length, "player")} ·{" "}
             {countOf(games.length, "game")}
@@ -83,20 +92,28 @@ const GameDay = ({
   }));
 
   return (
-    <main className="mx-auto flex w-full max-w-[1360px] flex-wrap items-start gap-8 px-8 pt-6 pb-12">
+    <main className="mx-auto flex w-full max-w-[1360px] flex-wrap items-start gap-8 px-8 pt-6 pb-12 max-sm:px-4">
       <section className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <h1 className="display-title text-[34px]">Schedule</h1>
-          <span className="text-sm text-muted">
-            Updates as texts come in. Tap a player's status to set it yourself.
-          </span>
-        </div>
         <ErrorLine message={dashboard.error?.message} />
         {dashboard.isPending && <p className="text-muted">Loading…</p>}
         <NeedsReview
           items={dashboard.data?.reviewItems ?? []}
           gameOptions={gameOptions}
         />
+        {dashboard.data && (
+          <Results
+            pastGames={dashboard.data.pastGames}
+            gameIdsInReview={[]}
+            teamName={team.name}
+            timeZone={team.timeZone}
+          />
+        )}
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="display-title text-[34px]">Schedule</h1>
+          <span className="text-sm text-muted">
+            Updates as texts come in. Tap a player's status to set it yourself.
+          </span>
+        </div>
         {dashboard.isSuccess && games.length === 0 && (
           <EmptyState
             title="No upcoming games"

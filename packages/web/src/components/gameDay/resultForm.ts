@@ -1,4 +1,5 @@
-import type { GameResult, Outcome, ResultReading } from "./resultsContract.ts";
+import type { GameResult, Outcome } from "../../trpc.ts";
+import type { ResultReading } from "./resultsContract.ts";
 
 /** What's in the result fields: typed text, so a half-entered score can exist. */
 export interface ResultForm {

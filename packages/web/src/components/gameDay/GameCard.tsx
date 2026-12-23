@@ -3,6 +3,7 @@ import { CircleCheck, Clock, TriangleAlert } from "lucide-react";
 import { formatGameTime } from "../../format.ts";
 import { type GameDashboard, type PlayerRow, trpc } from "../../trpc.ts";
 import { ErrorLine } from "../../ui/Card.tsx";
+import { DateBlock } from "./DateBlock.tsx";
 import {
   NEXT_STATUS,
   readinessCopyFor,
@@ -54,12 +55,12 @@ export const GameCard = ({
 }: GameCardProps) => {
   const { game, counts } = dashboard;
   const readiness = readinessCopyFor(dashboard.readiness);
-  const startsAt = new Date(game.startsAt);
-  const dateIn = (options: Intl.DateTimeFormatOptions) =>
-    startsAt.toLocaleDateString("en-US", { timeZone, ...options });
   const inCount = counts.skatersIn + counts.goaliesIn;
   const summary = [
-    dateIn({ weekday: "long" }),
+    new Date(game.startsAt).toLocaleDateString("en-US", {
+      timeZone,
+      weekday: "long",
+    }),
     formatGameTime(game.startsAt, timeZone),
     `${inCount} in`,
     `${counts.out} out`,
@@ -73,14 +74,7 @@ export const GameCard = ({
         onClick={onToggle}
         className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-app focus-ring"
       >
-        <div className="w-[52px] flex-none text-center">
-          <div className="display-title text-[13px] text-muted">
-            {dateIn({ month: "short" })}
-          </div>
-          <div className="display-title text-[30px] leading-none tabular-nums">
-            {dateIn({ day: "numeric" })}
-          </div>
-        </div>
+        <DateBlock startsAt={game.startsAt} timeZone={timeZone} />
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-medium text-heading">
             vs {game.opponent}

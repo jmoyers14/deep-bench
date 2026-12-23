@@ -1,14 +1,14 @@
 import { countOf } from "../../format.ts";
-import type { Game } from "../../trpc.ts";
-import { orientedScore } from "./resultForm.ts";
 import type {
+  Game,
   GameResult,
   Outcome,
   PastGame,
-  ResultReading,
-  ResultThreadTag,
+  ResultEvidence,
   TeamRecord,
-} from "./resultsContract.ts";
+} from "../../trpc.ts";
+import { orientedScore } from "./resultForm.ts";
+import type { ResultReading, ResultThreadTag } from "./resultsContract.ts";
 
 export const OUTCOME_LABELS: Record<Outcome, string> = {
   win: "Win",
@@ -90,6 +90,18 @@ export const resultReviewLabelsFor = (
 
 const shortLabelFor = (result: GameResult): string =>
   scoreLabelFor(result) ?? OUTCOME_LABELS[result.outcome].toLowerCase();
+
+/** Where a saved result came from: the quoted text and its sender, or the captain. */
+export const evidenceLabelFor = (evidence: ResultEvidence): string => {
+  if (evidence.source === "manual") {
+    return "Set by you";
+  }
+  if (!evidence.body) {
+    return "From a text"; // the text itself has since been cleared
+  }
+  const sender = evidence.senderName ? ` · ${evidence.senderName}` : "";
+  return `“${evidence.body}”${sender}`;
+};
 
 export const missingResultsNoteFor = (pastGames: PastGame[]): string | null => {
   if (pastGames.length === 0) {

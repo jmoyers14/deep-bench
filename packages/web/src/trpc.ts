@@ -50,6 +50,13 @@ export type GameDashboard = Dashboard["games"][number];
 export type Readiness = GameDashboard["readiness"];
 export type PlayerRow = GameDashboard["players"][number];
 export type PlayerStatus = PlayerRow["status"];
+export type TeamRecord = Dashboard["record"];
+export type PastGame = Dashboard["pastGames"][number];
+export type SavedResult = NonNullable<PastGame["result"]>;
+export type ResultEvidence = SavedResult["evidence"];
+/** A result as it's entered and saved, without where it came from. */
+export type GameResult = Omit<SavedResult, "evidence">;
+export type Outcome = GameResult["outcome"];
 export type ReviewItem = Dashboard["reviewItems"][number];
 export type ReviewReason = ReviewItem["reason"];
 export type ThreadMessage = RouterOutputs["demoPhone"]["thread"][number];
