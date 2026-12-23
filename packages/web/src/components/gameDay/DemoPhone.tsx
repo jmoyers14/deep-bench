@@ -39,7 +39,7 @@ export const DemoPhone = ({
   );
 
   return (
-    <aside className="flex flex-[1_1_380px] flex-col items-center gap-4">
+    <aside className="flex min-w-0 flex-[1_1_380px] flex-col items-center gap-4">
       <div className="w-full max-w-[360px]">
         <Field label="Texting as">
           <select
