@@ -25,7 +25,7 @@ const firstSampleGameStart = async (now: Date, timeZone = PACIFIC) => {
   const { gameService, team } = await teamAt(now, timeZone);
   await gameService.loadSample(team.id);
   const { games } = await gameService.list(team.id);
-  return games[0]?.startsAt;
+  return games.find((game) => game.startsAt > now)?.startsAt;
 };
 
 describe("GameService.loadSample: the first game", () => {
@@ -70,9 +70,10 @@ describe("GameService.loadSample: the season", () => {
     await gameService.loadSample(team.id);
 
     const { games } = await gameService.list(team.id);
-    expect(games).toHaveLength(8);
-    expect(games.every((game) => game.startsAt > now)).toBe(true);
-    expect(games.map((game) => wallClock(game.startsAt, PACIFIC))).toEqual([
+    const upcoming = games.filter((game) => game.startsAt > now);
+    expect(games).toHaveLength(10);
+    expect(upcoming).toHaveLength(8);
+    expect(upcoming.map((game) => wallClock(game.startsAt, PACIFIC))).toEqual([
       "Mon 8:05 PM",
       "Mon 6:15 PM",
       "Mon 9:00 PM",
@@ -101,9 +102,86 @@ describe("GameService.loadSample: the season", () => {
     await gameService.loadSample(team.id);
 
     const schedule = await gameService.list(team.id);
-    expect(schedule.games).toHaveLength(9);
-    expect(schedule.games[0].opponent).toBe("Scrimmage");
+    expect(schedule.games).toHaveLength(11);
+    expect(schedule.games.some((game) => game.opponent === "Scrimmage")).toBe(
+      true,
+    );
     expect(schedule.isSampleLoaded).toBe(true);
+  });
+});
+
+describe("GameService.loadSample: the games already played", () => {
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+  const loadedAt = async (now: Date) => {
+    const { gameService, team } = await teamAt(now);
+    await gameService.loadSample(team.id);
+    const [{ games }, dashboard] = await Promise.all([
+      gameService.list(team.id),
+      gameService.fetchDashboard(team.id),
+    ]);
+    return { games, dashboard };
+  };
+
+  test("are two Mondays: the older with a score, the latest waiting for one", async () => {
+    const { dashboard } = await loadedAt(new Date("2026-12-10T18:00:00Z"));
+
+    expect(dashboard.pastGames).toMatchObject([
+      {
+        game: {
+          startsAt: new Date("2026-12-08T04:05:00Z"), // Mon Dec 7, 8:05 PM
+          opponent: "Sin Bin",
+        },
+        result: null,
+      },
+      {
+        game: { startsAt: new Date("2026-12-01T03:10:00Z") }, // Mon Nov 30, 7:10 PM
+        result: { outcome: "win", evidence: { source: "manual" } },
+      },
+    ]);
+    expect(dashboard.record).toEqual({ wins: 1, losses: 0, ties: 0 });
+    expect(dashboard.games).toHaveLength(8);
+  });
+
+  test.each([
+    ["Monday just before 8:05 PM", "2026-12-15T04:04:59Z"],
+    ["Monday at 8:05 PM exactly", "2026-12-15T04:05:00Z"],
+    ["Monday just after 8:05 PM", "2026-12-15T04:05:01Z"],
+    ["Monday at 11:59 PM", "2026-12-15T07:59:00Z"],
+    ["Tuesday morning", "2026-12-15T17:00:00Z"],
+  ])(
+    "loaded on %s, the latest has started and is within the last 7 days",
+    async (_when, instant) => {
+      const now = new Date(instant);
+
+      const { games } = await loadedAt(now);
+
+      const latest = games.filter((game) => game.startsAt <= now).at(-1);
+      const next = games.find((game) => game.startsAt > now);
+      expect(latest?.result).toBeNull();
+      const latestMs = latest?.startsAt.getTime() ?? 0;
+      expect(now.getTime() - latestMs).toBeLessThanOrEqual(WEEK_MS);
+      expect((next?.startsAt.getTime() ?? 0) - latestMs).toBe(WEEK_MS);
+    },
+  );
+
+  test("a team that loaded the sample before these games existed is offered it again", async () => {
+    const { gameService, team } = await teamAt(
+      new Date("2026-12-10T18:00:00Z"),
+    );
+    await gameService.loadSample(team.id);
+    const { games } = await gameService.list(team.id);
+    for (const played of games.slice(0, 2)) {
+      await gameService.remove(team.id, played.id);
+    }
+
+    const before = await gameService.list(team.id);
+    await gameService.loadSample(team.id);
+
+    expect(before.isSampleLoaded).toBe(false);
+    const after = await gameService.list(team.id);
+    expect(after).toMatchObject({ isSampleLoaded: true });
+    expect(after.games).toHaveLength(10);
   });
 });
 

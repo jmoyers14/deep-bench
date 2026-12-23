@@ -38,9 +38,11 @@ const setUp = async ({
     }
     return player;
   };
-  const gamesOf = async (teamId: string) =>
-    (await gameService.list(teamId)).games;
-  return { ...built, llmClient, teamA, teamB, playerNamed, gamesOf };
+  const upcomingGamesOf = async (teamId: string) =>
+    (await gameService.list(teamId)).games.filter(
+      (game) => game.startsAt > NOW,
+    );
+  return { ...built, llmClient, teamA, teamB, playerNamed, upcomingGamesOf };
 };
 
 describe("DemoPhoneService.send", () => {
@@ -72,10 +74,10 @@ describe("DemoPhoneService.send", () => {
   });
 
   test("the thread shows a stored text with what the app did: applied to a game", async () => {
-    const { demoPhoneService, llmClient, teamA, playerNamed, gamesOf } =
+    const { demoPhoneService, llmClient, teamA, playerNamed, upcomingGamesOf } =
       await setUp();
     const averman = await playerNamed(teamA.id, "Lester Averman");
-    const [pylonKings] = await gamesOf(teamA.id);
+    const [pylonKings] = await upcomingGamesOf(teamA.id);
     llmClient.reply = () => ({
       intent: "availability",
       gameId: pylonKings.id,
@@ -102,10 +104,10 @@ describe("DemoPhoneService.send", () => {
 
   test("an 'in' that lands after a newer 'out' says the newer status was kept, not that it was off topic", async () => {
     let receivedAt = new Date("2026-12-10T18:05:00Z");
-    const { demoPhoneService, llmClient, teamA, playerNamed, gamesOf } =
+    const { demoPhoneService, llmClient, teamA, playerNamed, upcomingGamesOf } =
       await setUp({ now: () => receivedAt });
     const averman = await playerNamed(teamA.id, "Lester Averman");
-    const [pylonKings] = await gamesOf(teamA.id);
+    const [pylonKings] = await upcomingGamesOf(teamA.id);
     llmClient.reply = (request) => ({
       intent: "availability",
       gameId: pylonKings.id,
@@ -226,9 +228,9 @@ describe("DemoPhoneService.playGroupChat", () => {
       llmClient,
       teamA,
       playerNamed,
-      gamesOf,
+      upcomingGamesOf,
     } = await setUp();
-    const games = await gamesOf(teamA.id);
+    const games = await upcomingGamesOf(teamA.id);
     const portman = await playerNamed(teamA.id, "Dean Portman");
     llmClient.reply = ({ body }) => {
       const expected = GROUP_CHAT.find((text) => text.body === body)?.expected;
@@ -286,11 +288,11 @@ describe("DemoPhoneService.reset", () => {
       teamA,
       teamB,
       playerNamed,
-      gamesOf,
+      upcomingGamesOf,
     } = await setUp();
     for (const team of [teamA, teamB]) {
       const goalie = await playerNamed(team.id, "Greg Goldberg");
-      const [game] = await gamesOf(team.id);
+      const [game] = await upcomingGamesOf(team.id);
       await availabilityService.set(team.id, {
         gameId: game.id,
         playerId: goalie.id,
