@@ -193,7 +193,7 @@ game and counts as a reply to none.
   each text with the sender's name above the bubble and a **tag** below it
   showing what the app did:
   - **In · vs Pylon Kings** (green), **Out · vs Pylon Kings** (gray),
-    **Needs review · Hedged** (amber), **Ignored · not about a game** (plain),
+    **Needs review · Hedged** (amber), **Ignored · nothing to save** (plain),
     **Kept newer status** (plain: a clear text a newer one from the same
     player already overrode), **Saved · W 5–3 vs Sin Bin** (gray),
     **No change · already saved vs Sin Bin** (plain: that result was in).
@@ -203,8 +203,8 @@ game and counts as a reply to none.
   only when both the sample team and the sample schedule are loaded, with a
   one-line note saying so otherwise. It always targets the sample's Monday game,
   even if a hand-added game is sooner.
-- **Reset** clears the thread, availability and review items so the demo can
-  run again.
+- **Reset** clears the thread, availability, review items and the results that
+  came from texts so the demo can run again. Results entered by hand stay.
 
 In the real build, sending calls the tRPC mutation, the API signs and posts to
 its own webhook, and the left side picks the change up through the 2-second

@@ -59,9 +59,11 @@ export type GameResult = Omit<SavedResult, "evidence">;
 export type Outcome = GameResult["outcome"];
 export type ReviewItem = Dashboard["reviewItems"][number];
 export type ReviewReason = ReviewItem["reason"];
+/** What a result text said; its score is in the order written, not ours first. */
+export type ResultReading = NonNullable<ReviewItem["resultReading"]>;
 export type ThreadMessage = RouterOutputs["demoPhone"]["thread"][number];
 export type ThreadTag = ThreadMessage["tag"];
-export type GameResult = Extract<
+export type ResultThreadTag = Extract<
   ThreadTag,
-  { outcome: "result_saved" }
->["result"];
+  { outcome: "result_saved" | "result_unchanged" }
+>;

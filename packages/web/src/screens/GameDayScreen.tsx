@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DemoPhone } from "../components/gameDay/DemoPhone.tsx";
 import { GameCard } from "../components/gameDay/GameCard.tsx";
 import { NeedsReview } from "../components/gameDay/NeedsReview.tsx";
+import { startedGames } from "../components/gameDay/resultCopy.ts";
 import { Results } from "../components/gameDay/Results.tsx";
 import { TeamRecord } from "../components/gameDay/TeamRecord.tsx";
 import { HeaderBar } from "../components/Layout.tsx";
@@ -86,9 +87,24 @@ const GameDay = ({
   });
   const games = dashboard.data?.games ?? [];
   const shownGameId = openGameId ?? games[0]?.game.id;
-  const gameOptions = games.map(({ game }) => ({
+  const pastGames = dashboard.data?.pastGames ?? [];
+  const reviewItems = dashboard.data?.reviewItems ?? [];
+  const gameIdsInReview = reviewItems.flatMap((item) =>
+    item.resultReading && item.suggestedGameId ? [item.suggestedGameId] : [],
+  );
+  const optionFor = (game: Game) => ({
     id: game.id,
     label: `${formatGameDate(game.startsAt, team.timeZone)} vs ${game.opponent}`,
+  });
+  const resultGameOptions = startedGames({
+    upcoming: games.map(({ game }) => game),
+    past: pastGames.map(({ game }) => game),
+    suggestedGameIds: gameIdsInReview,
+    now: new Date(),
+  }).map((game) => ({
+    ...optionFor(game),
+    opponent: game.opponent,
+    result: pastGames.find((past) => past.game.id === game.id)?.result ?? null,
   }));
 
   return (
@@ -97,13 +113,15 @@ const GameDay = ({
         <ErrorLine message={dashboard.error?.message} />
         {dashboard.isPending && <p className="text-muted">Loading…</p>}
         <NeedsReview
-          items={dashboard.data?.reviewItems ?? []}
-          gameOptions={gameOptions}
+          items={reviewItems}
+          gameOptions={games.map(({ game }) => optionFor(game))}
+          resultGameOptions={resultGameOptions}
+          teamName={team.name}
         />
         {dashboard.data && (
           <Results
-            pastGames={dashboard.data.pastGames}
-            gameIdsInReview={[]}
+            pastGames={pastGames}
+            gameIdsInReview={gameIdsInReview}
             teamName={team.name}
             timeZone={team.timeZone}
           />

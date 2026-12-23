@@ -5,10 +5,11 @@ import type {
   Outcome,
   PastGame,
   ResultEvidence,
+  ResultReading,
+  ResultThreadTag,
   TeamRecord,
 } from "../../trpc.ts";
 import { orientedScore } from "./resultForm.ts";
-import type { ResultReading, ResultThreadTag } from "./resultsContract.ts";
 
 export const OUTCOME_LABELS: Record<Outcome, string> = {
   win: "Win",

@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import type { GameResult, SavedResult } from "../../trpc.ts";
+import type { GameResult, ResultReading, SavedResult } from "../../trpc.ts";
 import { Button } from "../../ui/Button.tsx";
 import { type GameOption, GamePicker } from "./GamePicker.tsx";
 import { ResultFields, ResultHint } from "./ResultFields.tsx";
@@ -10,7 +10,6 @@ import {
   savedByLabelFor,
 } from "./resultCopy.ts";
 import { formForReading, resultFrom } from "./resultForm.ts";
-import type { ResultReading } from "./resultsContract.ts";
 
 /** A started game a result can go to, with the one already saved for it. */
 export interface ResultGameOption extends GameOption {
@@ -22,7 +21,7 @@ interface ResultReviewProps {
   reading: ResultReading;
   suggestedGameId: string;
   gameOptions: ResultGameOption[];
-  senderName: string;
+  senderName: string | null;
   teamName: string;
   /** Said under the form when the text may have held more than a result. */
   note?: string;

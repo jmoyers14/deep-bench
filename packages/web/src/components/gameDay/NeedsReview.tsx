@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { countOf } from "../../format.ts";
-import { type ReviewItem, trpc } from "../../trpc.ts";
+import { type GameResult, type ReviewItem, trpc } from "../../trpc.ts";
 import { Button } from "../../ui/Button.tsx";
 import { ErrorLine } from "../../ui/Card.tsx";
 import { type GameOption, GamePicker } from "./GamePicker.tsx";
@@ -10,8 +10,16 @@ import {
   reviewReasonLabelFor,
 } from "./gameDayCopy.ts";
 import { invalidateGameDay } from "./invalidateGameDay.ts";
+import { type ResultGameOption, ResultReview } from "./ResultReview.tsx";
 
-type Decision = "in" | "out" | "out_for_opponent" | "dismiss";
+type Resolution =
+  | { decision: "in" | "out"; gameId: string }
+  | { decision: "result"; gameId: string; result: GameResult }
+  | { decision: "out_for_opponent" | "dismiss" };
+
+// The API can't say a text held two things, only that it was unclear.
+const UNCLEAR_RESULT_NOTE =
+  "This saves the result only. If they also said they're in or out, set that on the game's card.";
 
 /**
  * Every text the app couldn't apply on its own, in one list above the games:
@@ -20,9 +28,14 @@ type Decision = "in" | "out" | "out_for_opponent" | "dismiss";
 export const NeedsReview = ({
   items,
   gameOptions,
+  resultGameOptions,
+  teamName,
 }: {
   items: ReviewItem[];
   gameOptions: GameOption[];
+  /** Started games only, for the texts about how one went. */
+  resultGameOptions: ResultGameOption[];
+  teamName: string;
 }) => {
   // Kept here, not on the row: the row leaves the list once it's resolved.
   const [keptNotice, setKeptNotice] = useState<string | null>(null);
@@ -30,17 +43,17 @@ export const NeedsReview = ({
     trpc.messages.resolve.mutationOptions({ onSettled: invalidateGameDay }),
   );
 
-  const decide = (item: ReviewItem, decision: Decision, gameId: string) => {
+  const decide = (item: ReviewItem, resolution: Resolution) => {
     setKeptNotice(null);
     resolve.mutate(
-      { messageId: item.messageId, decision, gameId: gameId || undefined },
+      { messageId: item.messageId, ...resolution },
       {
         onSuccess: ({ isApplied, updatedGameCount }) => {
-          if (decision === "dismiss" || isApplied) {
+          if (resolution.decision === "dismiss" || isApplied) {
             return;
           }
           const sender = item.senderName ?? "That player";
-          if (decision === "out_for_opponent") {
+          if (resolution.decision === "out_for_opponent") {
             const keptCount = item.opponentGameCount - updatedGameCount;
             setKeptNotice(
               `${sender} has a newer status for ${countOf(keptCount, "game")} vs ${item.opponent}, so it was kept.`,
@@ -80,8 +93,10 @@ export const NeedsReview = ({
           key={item.messageId}
           item={item}
           gameOptions={gameOptions}
+          resultGameOptions={resultGameOptions}
+          teamName={teamName}
           isBusy={resolve.isPending}
-          onDecide={(decision, gameId) => decide(item, decision, gameId)}
+          onDecide={(resolution) => decide(item, resolution)}
         />
       ))}
     </section>
@@ -91,16 +106,21 @@ export const NeedsReview = ({
 const ReviewRow = ({
   item,
   gameOptions,
+  resultGameOptions,
+  teamName,
   isBusy,
   onDecide,
 }: {
   item: ReviewItem;
   gameOptions: GameOption[];
+  resultGameOptions: ResultGameOption[];
+  teamName: string;
   isBusy: boolean;
-  onDecide: (decision: Decision, gameId: string) => void;
+  onDecide: (resolution: Resolution) => void;
 }) => {
   const isAboutOpponent =
     item.reason === "opponent_out" || item.reason === "unknown_opponent";
+  const dismiss = () => onDecide({ decision: "dismiss" });
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg bg-review-soft px-3 py-2.5">
@@ -121,13 +141,27 @@ const ReviewRow = ({
           onDecide={onDecide}
         />
       )}
-      <Button
-        size="sm"
-        disabled={isBusy}
-        onClick={() => onDecide("dismiss", "")}
-      >
-        Dismiss
-      </Button>
+      {item.playerId && item.resultReading && item.suggestedGameId ? (
+        <ResultReview
+          reading={item.resultReading}
+          suggestedGameId={item.suggestedGameId}
+          gameOptions={resultGameOptions}
+          senderName={item.senderName}
+          teamName={teamName}
+          note={
+            item.reason === "result_unclear" ? UNCLEAR_RESULT_NOTE : undefined
+          }
+          isBusy={isBusy}
+          onSave={(gameId, result) =>
+            onDecide({ decision: "result", gameId, result })
+          }
+          onDismiss={dismiss}
+        />
+      ) : (
+        <Button size="sm" disabled={isBusy} onClick={dismiss}>
+          Dismiss
+        </Button>
+      )}
     </div>
   );
 };
@@ -142,7 +176,7 @@ const GameActions = ({
   item: ReviewItem;
   gameOptions: GameOption[];
   isBusy: boolean;
-  onDecide: (decision: Decision, gameId: string) => void;
+  onDecide: (resolution: Resolution) => void;
 }) => {
   // Starts on the game code suggested; the captain can move it (Banks: "can't
   // do monday but I'm in for sin bin").
@@ -160,14 +194,14 @@ const GameActions = ({
       <Button
         size="sm"
         disabled={!canApply}
-        onClick={() => onDecide("in", gameId)}
+        onClick={() => onDecide({ decision: "in", gameId })}
       >
         Mark in
       </Button>
       <Button
         size="sm"
         disabled={!canApply}
-        onClick={() => onDecide("out", gameId)}
+        onClick={() => onDecide({ decision: "out", gameId })}
       >
         Mark out
       </Button>
@@ -186,7 +220,7 @@ const OpponentOutAction = ({
 }: {
   item: ReviewItem;
   isBusy: boolean;
-  onDecide: (decision: Decision, gameId: string) => void;
+  onDecide: (resolution: Resolution) => void;
 }) => {
   if (!item.opponent) {
     return null; // the reason already says the team isn't on the schedule
@@ -202,7 +236,7 @@ const OpponentOutAction = ({
     <Button
       size="sm"
       disabled={isBusy}
-      onClick={() => onDecide("out_for_opponent", "")}
+      onClick={() => onDecide({ decision: "out_for_opponent" })}
     >
       <span className="tabular-nums">
         {opponentOutActionLabelFor(item.opponent, item.opponentGameCount)}
