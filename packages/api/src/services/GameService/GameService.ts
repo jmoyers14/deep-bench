@@ -1,10 +1,14 @@
 import type { AvailabilityStatus } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
-import type { Game } from "../../data-access/repositories/GameRepository/GameRepository.ts";
+import type {
+  Game,
+  GameOutcome,
+  GameScoreline,
+} from "../../data-access/repositories/GameRepository/GameRepository.ts";
 import type { Player } from "../../data-access/repositories/PlayerRepository/PlayerRepository.ts";
 import type { CalendarDate, WallTime } from "../../time/zonedTime.ts";
 import type { ReviewReason } from "../reviewReason.ts";
 
-export type { Game, ReviewReason };
+export type { Game, GameOutcome, GameScoreline, ReviewReason };
 
 export interface GameDraft {
   /** The date and start time on the team's wall clock. */
@@ -91,6 +95,28 @@ export interface GameDashboard {
   players: PlayerAvailability[];
 }
 
+/** Where a saved result came from: a teammate's text, or the captain. */
+export type ResultEvidence =
+  | {
+      source: "sms";
+      body: string;
+      /** Null when the sender has since left the roster. */
+      senderName: string | null;
+    }
+  | { source: "manual" };
+
+export interface PastGame {
+  game: Game;
+  /** Null while nobody has said how it went. */
+  result: (GameScoreline & { evidence: ResultEvidence }) | null;
+}
+
+export interface TeamRecord {
+  wins: number;
+  losses: number;
+  ties: number;
+}
+
 export interface Dashboard {
   /**
    * Everything waiting on the captain, oldest first, in one list above the
@@ -99,15 +125,37 @@ export interface Dashboard {
   reviewItems: ReviewItem[];
   /** Each game still to play, soonest first. */
   games: GameDashboard[];
+  /** Computed from the games each time, never stored. */
+  record: TeamRecord;
+  /**
+   * Most recent first: every game with a result, and any still waiting for one
+   * an hour past puck drop. A game is in `games` or here, never both.
+   */
+  pastGames: PastGame[];
 }
 
-/** The team's schedule. Every method takes `teamId` first. */
+/**
+ * The result the captain is saving for a played game. "sms" only when a text
+ * said exactly this, so a teammate is never quoted for something they didn't say.
+ */
+export type ResultChange = GameScoreline & { gameId: string } & (
+    { source: "manual" } | { source: "sms"; messageId: string }
+  );
+
+/** The team's schedule and results. Every method takes `teamId` first. */
 export interface GameService {
   list(teamId: string): Promise<Schedule>;
   create(teamId: string, draft: GameDraft): Promise<Game>;
   remove(teamId: string, gameId: string): Promise<void>;
   /** Adds the sample games the schedule is missing, dated relative to now. */
   loadSample(teamId: string): Promise<void>;
-  /** Game day: the review list, and each game still to play with who's in and why. */
+  /** Game day: the review list, each game still to play with who's in and why, and how the season went. */
   fetchDashboard(teamId: string): Promise<Dashboard>;
+  /**
+   * Saves the captain's word on a game that has started, replacing any result
+   * already there. BAD_REQUEST before puck drop, or when the outcome and
+   * scores disagree.
+   */
+  setResult(teamId: string, change: ResultChange): Promise<void>;
+  clearResult(teamId: string, gameId: string): Promise<void>;
 }

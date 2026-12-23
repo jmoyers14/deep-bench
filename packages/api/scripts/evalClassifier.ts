@@ -38,6 +38,8 @@ const team = await teamService.create("eval_run", {
 await teamService.loadSample(team.id);
 await gameService.loadSample(team.id);
 const { games } = await gameService.list(team.id);
+// Game 1 is the next one, as in docs/sample-data.md; the games before it are played.
+const playedCount = games.filter((game) => game.startsAt <= now).length;
 const { webhookSecret } = repositories.teamRepository.teams[0];
 
 const gameLabel = (gameId: string | null) => {
@@ -45,7 +47,7 @@ const gameLabel = (gameId: string | null) => {
     return null;
   }
   const index = games.findIndex((game) => game.id === gameId);
-  return index === -1 ? "unknown game" : `game ${index + 1}`;
+  return index === -1 ? "unknown game" : `game ${index + 1 - playedCount}`;
 };
 
 const isMatch = (expected: string | null, actual: string | null) =>

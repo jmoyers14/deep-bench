@@ -9,7 +9,10 @@ import { buildServices } from "../../testing/buildServices.ts";
 
 const NOW = new Date("2026-12-10T18:00:00Z"); // Thursday; game 1 is Mon Dec 14
 
-/** A team with the sample schedule and a roster of `positions`, one player each. */
+/**
+ * A team with the sample schedule and a roster of `positions`, one player each.
+ * `games` are the ones still to play.
+ */
 const teamWith = async (positions: Position[], ownerUserId = "user_a") => {
   const services = buildServices(NOW);
   const { teamService, gameService } = services;
@@ -28,7 +31,8 @@ const teamWith = async (positions: Position[], ownerUserId = "user_a") => {
     );
   }
   await gameService.loadSample(team.id);
-  const { games } = await gameService.list(team.id);
+  const schedule = await gameService.list(team.id);
+  const games = schedule.games.filter((game) => game.startsAt > NOW);
   return { ...services, team, players, games };
 };
 
@@ -496,7 +500,7 @@ describe("GameService.fetchDashboard: the schedule", () => {
   test("a game more than an hour past its start is off game day", async () => {
     const arranged = await teamWith(["G"]);
     await arranged.gameService.create(arranged.team.id, {
-      date: "2026-12-07",
+      date: "2026-12-09",
       time: "20:05",
       opponent: "Last week",
     });

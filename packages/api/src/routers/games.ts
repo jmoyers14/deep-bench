@@ -1,7 +1,12 @@
 import { z } from "zod";
 import type { Dashboard, Game } from "../services/GameService/GameService.ts";
 import { router, teamProcedure } from "../trpc.ts";
-import { calendarDate, objectId, wallTime } from "./validators.ts";
+import {
+  calendarDate,
+  gameScoreline,
+  objectId,
+  wallTime,
+} from "./validators.ts";
 
 // No transformer on the link, so the instant crosses the wire as an ISO string.
 const toGameView = ({ id, startsAt, opponent, rink }: Game) => ({
@@ -11,7 +16,12 @@ const toGameView = ({ id, startsAt, opponent, rink }: Game) => ({
   rink,
 });
 
-const toDashboardView = ({ reviewItems, games }: Dashboard) => ({
+const toDashboardView = ({
+  reviewItems,
+  games,
+  record,
+  pastGames,
+}: Dashboard) => ({
   reviewItems: reviewItems.map((item) => ({
     ...item,
     receivedAt: item.receivedAt.toISOString(),
@@ -19,6 +29,11 @@ const toDashboardView = ({ reviewItems, games }: Dashboard) => ({
   games: games.map(({ game, ...rest }) => ({
     ...rest,
     game: toGameView(game),
+  })),
+  record,
+  pastGames: pastGames.map(({ game, result }) => ({
+    game: toGameView(game),
+    result,
   })),
 });
 
@@ -36,6 +51,22 @@ export const gamesRouter = router({
       isSampleLoaded: schedule.isSampleLoaded,
     };
   }),
+
+  /** The captain's own result, which replaces any saved one. */
+  setResult: teamProcedure
+    .input(z.object({ gameId: objectId(), ...gameScoreline() }))
+    .mutation(({ ctx, input }) =>
+      ctx.services.gameService.setResult(ctx.teamId, {
+        ...input,
+        source: "manual",
+      }),
+    ),
+
+  clearResult: teamProcedure
+    .input(z.object({ gameId: objectId() }))
+    .mutation(({ ctx, input }) =>
+      ctx.services.gameService.clearResult(ctx.teamId, input.gameId),
+    ),
 
   create: teamProcedure
     .input(

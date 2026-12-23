@@ -6,8 +6,10 @@ import type {
 } from "../../data-access/repositories/AvailabilityRepository/AvailabilityRepository.ts";
 import type {
   Game,
+  GameOutcome,
   GameRecord,
   GameRepository,
+  GameResult,
 } from "../../data-access/repositories/GameRepository/GameRepository.ts";
 import type {
   Message,
@@ -32,6 +34,7 @@ import { buildSampleSchedule } from "../../sample/sampleSchedule.ts";
 import { CLOCK_TOKEN, type Clock } from "../../time/Clock.ts";
 import { calendarDateIn, instantAt } from "../../time/zonedTime.ts";
 import { ServiceError } from "../errors.ts";
+import { doesAddUp, hasStarted, MAX_SCORE } from "../gameResult.ts";
 import { upcomingGamesVs } from "../opponentGames.ts";
 import { reviewReasonFor } from "../reviewReason.ts";
 import type {
@@ -41,11 +44,15 @@ import type {
   GameDashboard,
   GameDraft,
   GameService,
+  PastGame,
   PlayerAvailability,
   PlayerStatus,
   Readiness,
+  ResultChange,
+  ResultEvidence,
   ReviewItem,
   Schedule,
+  TeamRecord,
 } from "./GameService.ts";
 
 const READY_SKATERS = 6;
@@ -139,18 +146,20 @@ export class GameServiceImpl implements GameService {
       ],
     );
     const now = this.clock.now();
-    const cutoff = now.getTime() - GAME_DAY_GRACE_MS;
-    const gameDay = schedule.filter((game) => game.startsAt.getTime() > cutoff);
+    const gameDay = schedule.filter((game) => !this.isPast(game, now));
     const repliesByGame = this.groupRepliesByGame(
       gameDay,
       availability,
       reviewMessages,
     );
-    const evidenceBodies = await this.fetchEvidenceBodies(teamId, availability);
+    const evidenceMessages = await this.fetchEvidenceMessages(teamId, [
+      ...availability.map((row) => row.messageId),
+      ...schedule.map((game) => game.result?.messageId ?? null),
+    ]);
 
     const games = gameDay.map((game): GameDashboard => {
       const replies = repliesByGame.get(game.id) as GameReplies;
-      const rows = this.buildPlayerRows(players, replies, evidenceBodies);
+      const rows = this.buildPlayerRows(players, replies, evidenceMessages);
       const counts = this.countReplies(rows);
       return {
         game,
@@ -168,7 +177,98 @@ export class GameServiceImpl implements GameService {
           : 0,
       }),
     );
-    return { reviewItems, games };
+    const pastGames = schedule
+      .filter((game) => this.isPast(game, now))
+      .reverse()
+      .map((game) => this.buildPastGame(game, evidenceMessages, players));
+    return { reviewItems, games, record: this.recordOf(schedule), pastGames };
+  }
+
+  async setResult(teamId: string, change: ResultChange): Promise<void> {
+    const { gameId, outcome, ourScore, theirScore, source } = change;
+    const game = await this.gameRepository.findById(teamId, gameId);
+    if (!game) {
+      throw new ServiceError("NOT_FOUND", "Game not found.");
+    }
+    if (!hasStarted(game, this.clock.now())) {
+      throw new ServiceError("BAD_REQUEST", "That game hasn't started yet.");
+    }
+    if (!doesAddUp(change)) {
+      throw new ServiceError(
+        "BAD_REQUEST",
+        `The score has to match the outcome, in whole numbers from 0 to ${MAX_SCORE}.`,
+      );
+    }
+    await this.gameRepository.setResult(teamId, gameId, {
+      outcome,
+      ourScore,
+      theirScore,
+      source,
+      messageId: change.source === "sms" ? change.messageId : null,
+    });
+  }
+
+  async clearResult(teamId: string, gameId: string): Promise<void> {
+    const isCleared = await this.gameRepository.setResult(teamId, gameId, null);
+    if (!isCleared) {
+      throw new ServiceError("NOT_FOUND", "Game not found.");
+    }
+  }
+
+  // Off the schedule once its result is in, or an hour after puck drop.
+  private isPast(game: Game, now: Date): boolean {
+    return (
+      game.result !== null ||
+      game.startsAt.getTime() <= now.getTime() - GAME_DAY_GRACE_MS
+    );
+  }
+
+  private recordOf(games: Game[]): TeamRecord {
+    const countOf = (outcome: GameOutcome) =>
+      games.filter((game) => game.result?.outcome === outcome).length;
+    return {
+      wins: countOf("win"),
+      losses: countOf("loss"),
+      ties: countOf("tie"),
+    };
+  }
+
+  private buildPastGame(
+    game: Game,
+    evidenceMessages: Map<string, Message>,
+    players: Player[],
+  ): PastGame {
+    const { result } = game;
+    if (!result) {
+      return { game, result: null };
+    }
+    const { outcome, ourScore, theirScore } = result;
+    return {
+      game,
+      result: {
+        outcome,
+        ourScore,
+        theirScore,
+        evidence: this.resultEvidenceFor(result, evidenceMessages, players),
+      },
+    };
+  }
+
+  private resultEvidenceFor(
+    { source, messageId }: GameResult,
+    evidenceMessages: Map<string, Message>,
+    players: Player[],
+  ): ResultEvidence {
+    if (source === "manual") {
+      return { source };
+    }
+    const message = messageId ? evidenceMessages.get(messageId) : undefined;
+    const sender = players.find((player) => player.id === message?.playerId);
+    return {
+      source,
+      body: message?.body ?? "",
+      senderName: sender?.name ?? null,
+    };
   }
 
   private groupRepliesByGame(
@@ -203,35 +303,29 @@ export class GameServiceImpl implements GameService {
     return isOnGameDay ? message.gameId : (gameDay[0]?.id ?? null);
   }
 
-  private async fetchEvidenceBodies(
+  // Skips the read when no status or result came from a text.
+  private async fetchEvidenceMessages(
     teamId: string,
-    availability: Availability[],
-  ): Promise<Map<string, string>> {
-    const messageIds = new Set(
-      availability.flatMap((row) => (row.messageId ? [row.messageId] : [])),
-    );
-    if (messageIds.size === 0) {
+    messageIds: (string | null)[],
+  ): Promise<Map<string, Message>> {
+    if (messageIds.every((messageId) => messageId === null)) {
       return new Map();
     }
     const messages = await this.messageRepository.listForTeam(teamId);
-    return new Map(
-      messages
-        .filter((message) => messageIds.has(message.id))
-        .map((message) => [message.id, message.body]),
-    );
+    return new Map(messages.map((message) => [message.id, message]));
   }
 
   private buildPlayerRows(
     players: Player[],
     replies: GameReplies,
-    evidenceBodies: Map<string, string>,
+    evidenceMessages: Map<string, Message>,
   ): PlayerAvailability[] {
     const rows = players.map(({ id, name, position }) => {
       const row = replies.availability.get(id);
       return {
         player: { id, name, position },
         status: row?.status ?? ("no_response" as const),
-        evidence: row ? this.evidenceFor(row, evidenceBodies) : null,
+        evidence: row ? this.evidenceFor(row, evidenceMessages) : null,
       };
     });
     const goalieFirst = (row: PlayerAvailability) =>
@@ -245,12 +339,13 @@ export class GameServiceImpl implements GameService {
 
   private evidenceFor(
     row: Availability,
-    evidenceBodies: Map<string, string>,
+    evidenceMessages: Map<string, Message>,
   ): Evidence {
     if (row.source === "sms") {
       return {
         source: "sms",
-        body: (row.messageId && evidenceBodies.get(row.messageId)) || "",
+        body:
+          (row.messageId && evidenceMessages.get(row.messageId)?.body) || "",
       };
     }
     return { source: row.source };
@@ -347,7 +442,7 @@ export class GameServiceImpl implements GameService {
       this.fetchTeam(teamId),
       this.gameRepository.list(teamId),
     ]);
-    const dayOf = (game: GameRecord) =>
+    const dayOf = (game: Pick<Game, "startsAt">) =>
       calendarDateIn(game.startsAt, team.timeZone);
     const gameDays = new Set(games.map(dayOf));
     const sample = buildSampleSchedule(this.clock.now(), team.timeZone);
