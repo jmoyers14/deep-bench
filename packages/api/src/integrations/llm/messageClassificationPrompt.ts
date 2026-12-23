@@ -85,7 +85,7 @@ Certainty: ambiguous when the message
 - is about more than one game, or gives different answers for different games;
 - points to a game that is not listed;
 - could reasonably be read more than one way.
-Otherwise clear. Being late is not a hedge: "running late but I'll be there" is a clear in. Certainty is about the wording only.
+Otherwise clear. Being late is not a hedge: "running late but I'll be there" is a clear in. Naming no game is not ambiguous either: a plain yes or no without a game is clear, with gameId null. Certainty is about the wording only.
 
 Examples (sent on a Wednesday; the listed games are Monday vs Sin Bin and the Monday after vs Pylon Kings):
 - "count me in" → availability, in, gameId null, clear.
